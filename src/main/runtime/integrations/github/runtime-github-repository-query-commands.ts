@@ -11,6 +11,8 @@ import { listIssues } from '../../../github/issues/issues'
 import { listWorkItems } from '../../../github/client/list/list-work-items'
 import { listViewerPullRequests } from '../../../github/client/list/viewer-pull-requests'
 import type { ViewerPullRequestsResult } from '../../../../shared/github/work-items/viewer-pull-requests'
+import type { TaskSubmoduleSource } from '../../../../shared/work-items/task-submodule-source'
+import { listTaskSubmoduleSources } from '../../../github/work-items/task-submodule-sources'
 import type { MainWorkItem } from '../../../github/client/map/work-item-field-coercion'
 import {
   listGhAccountBindingInventory,
@@ -63,6 +65,11 @@ export class RuntimeGitHubRepositoryQueryCommands {
       getRepoRoutingConnectionId(repo),
       ...this.deps.getLocalGitArgs(repo)
     )
+  }
+
+  async listRepoTaskSubmoduleSources(repoSelector: string): Promise<TaskSubmoduleSource[]> {
+    const repo = await this.deps.resolveRepo(repoSelector)
+    return listTaskSubmoduleSources(repo, this.deps.getLocalGitArgs(repo)[0])
   }
 
   async listRepoIssues(

@@ -1,5 +1,6 @@
 import { getTaskSourceCacheScope } from '../../../../../shared/work-items/task-source-context'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { taskSourceStartUnavailableReason } from '@/lib/work-items/github/task-submodule-repos'
 import {
   CircleDot,
   GitMerge,
@@ -267,7 +268,10 @@ function PullRequestPageItem({
         stateActions={stateActions}
         onOpenOrUsePR={handleOpenOrUsePR}
         onUseWorkItem={handleUseWorkItem}
-        canStartWorkspace={Boolean(effectiveRepoId)}
+        canStartWorkspace={
+          Boolean(effectiveRepoId) && !taskSourceStartUnavailableReason(effectiveRepoId)
+        }
+        startWorkspaceUnavailableReason={taskSourceStartUnavailableReason(effectiveRepoId)}
       />
 
       {(canUseDetailsRepoContext || projectOrigin) && (

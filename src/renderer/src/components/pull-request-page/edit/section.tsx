@@ -16,6 +16,7 @@ import type { GitHubWorkItem } from '../../../../../shared/github/work-items/wor
 import { getGitHubRepoRoutingTarget } from '@/lib/work-items/github/github-source-runtime-context'
 import { getStateLabel } from '@/components/github/work-item-state-presentation'
 import { useTranslate } from '@/i18n/use-translate'
+import { taskSourceStartUnavailableReason } from '@/lib/work-items/github/task-submodule-repos'
 import type { PullRequestPageProjectOrigin } from '../page-types'
 import { getStateTone } from '../presentation/state-badge'
 import { changeIssueState, toggleIssueAssignee, toggleIssueLabel } from './issue-updates'
@@ -346,6 +347,8 @@ export function GHEditSection({
       <Button
         size="sm"
         onClick={() => onUse(item)}
+        disabled={!!taskSourceStartUnavailableReason(item.repoId)}
+        title={taskSourceStartUnavailableReason(item.repoId)}
         className="ml-auto gap-2"
         aria-label={t('auto.components.PullRequestPage.61452f2143', 'Start workspace')}
       >

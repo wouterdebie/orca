@@ -1751,6 +1751,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'github.listBindableAccounts': BindableAccounts,
   'github.listIssues': IssuesList,
   'github.listLabels': RepoWithGitHubAccountExpectation,
+  'github.listTaskSubmoduleSources': RepoSelector,
   'github.listViewerPullRequests': ViewerPullRequestsList,
   'github.listWorkItems': WorkItemsList,
   'github.markPRDraft': MarkPrDraft,

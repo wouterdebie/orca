@@ -4755,7 +4755,8 @@
           "linearViewNotFound": "Saved Linear view was not found.",
           "linearViewRestoreFailed": "Failed to restore saved Linear view."
         },
-        "shownCount_one": "{{count}} shown"
+        "shownCount_one": "{{count}} shown",
+        "submoduleWorkspaceUnavailable": "Workspaces can’t start from a submodule yet. Add it as a project to start one."
       },
       "Terminal": {
         "73768427cf": "Close",
@@ -20429,7 +20430,8 @@
               "chooseSource": "Choose task source",
               "hostCount_other": "{{count}} hosts",
               "hostCount_one": "{{count}} host",
-              "hostCount": "{{value0}} hosts"
+              "hostCount": "{{value0}} hosts",
+              "submodulesOf": "Submodules of {{project}}"
             }
           }
         },

@@ -6,6 +6,7 @@ import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../share
 import type { GitHubPRFile } from '../../../shared/github/pull-requests/pull-request-types'
 import type { GitHubCreateIssueFields } from '../../../shared/work-items/issue-mutation-types'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
+import { isTaskSubmoduleRepoId } from '../../../shared/work-items/task-submodule-source'
 import { countWorkItems } from '../../github/client/list/count-work-items'
 import { createIssue } from '../../github/issues/issue-create'
 import { getIssue, listIssues } from '../../github/issues/issues'
@@ -236,9 +237,10 @@ export function registerGitHubWorkItemHandlers(
   ipc.handle(
     'gh:notifyWorkItemMutated',
     (event, args: { repoPath: string; repoId?: string; type: 'issue' | 'pr'; number: number }) => {
-      const repo = args.repoId
-        ? store.getRepos().find((candidate) => candidate.id === args.repoId)
-        : assertRegisteredGitHubRepo(args, store)
+      const repo =
+        args.repoId && !isTaskSubmoduleRepoId(args.repoId)
+          ? store.getRepos().find((candidate) => candidate.id === args.repoId)
+          : assertRegisteredGitHubRepo(args, store)
       if (!repo) {
         return false
       }

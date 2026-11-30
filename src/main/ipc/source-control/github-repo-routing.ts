@@ -7,6 +7,11 @@ import type {
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import {
+  findTaskSubmoduleParentRepo,
+  parseTaskSubmoduleRepoId
+} from '../../../shared/work-items/task-submodule-source'
+import { listedTaskSubmoduleRepos } from '../../github/work-items/task-submodule-sources'
+import {
   notePRRefreshValidationDenial,
   type PRRefreshValidationDenialReason
 } from '../../github/pull-requests/refresh/pr-refresh-validation-backoff'
@@ -42,9 +47,12 @@ type RegisteredRepoQuery = {
 
 function validateRegisteredRepo(
   query: RegisteredRepoQuery,
-  repos: readonly Repo[]
+  registeredRepos: readonly Repo[]
 ): RegisteredRepoValidationResult {
   const { repoId, sourceContext } = query
+  // A Tasks submodule source validates like a repo, against the checkouts listed for its parent.
+  const submodule = parseTaskSubmoduleRepoId(repoId)
+  const repos = submodule ? listedTaskSubmoduleRepos(registeredRepos, submodule) : registeredRepos
   const resolvedRepoPath = resolve(query.repoPath)
   const idRows = repoId ? repos.filter((candidate) => candidate.id === repoId) : []
   if (repoId && idRows.length === 0) {
@@ -153,11 +161,16 @@ export function getGitHubRepoConnectionId(repo: Repo): string | null {
   return repo.connectionId ?? null
 }
 
+// A submodule source runs with its project's runtime, WSL distro and GitHub account.
+function gitHubExecutionRepo(store: Store, repo: Repo): Repo {
+  return findTaskSubmoduleParentRepo(store.getRepos(), repo) ?? repo
+}
+
 export function getGitHubLocalGitOptionArgs(
   store: Store,
   repo: Repo
 ): [] | [LocalProjectGhExecOptions] {
-  const localGitOptions = getLocalProjectGhExecOptions(store, repo)
+  const localGitOptions = getLocalProjectGhExecOptions(store, gitHubExecutionRepo(store, repo))
   return Object.keys(localGitOptions).length > 0 ? [localGitOptions] : []
 }
 
@@ -175,7 +188,7 @@ export async function readGitHubRepoUnlessWslStopped<T>(
   try {
     return await guardWslUncPathAccess(repo.path, read, {
       wake: options.wake,
-      wslDistro: getLocalProjectGhExecOptions(store, repo).wslDistro
+      wslDistro: getLocalProjectGhExecOptions(store, gitHubExecutionRepo(store, repo)).wslDistro
     })
   } catch (error) {
     if (options.retryStartsIt === false && error instanceof WslDistroStoppedError) {

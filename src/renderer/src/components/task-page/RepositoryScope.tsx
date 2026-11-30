@@ -1,6 +1,7 @@
 import type { TaskPageComposerActionsModel } from './use-task-page-composer-actions'
 import TaskProjectSourceCombobox from '@/components/task-page/source-selection/task-project-source-combobox'
-import { normalizeTaskRepoSelection } from '../../../../shared/work-items/task-repo-selection'
+import { isTaskSubmoduleRepoId } from '../../../../shared/work-items/task-submodule-source'
+import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
@@ -15,7 +16,7 @@ export function TaskPageRepositoryScope({ model }: Props): React.JSX.Element {
   const t = useTranslate()
   const {
     updateSettings,
-    eligibleRepos,
+    normalizeSelection,
     repoSelection,
     setRepoSelection,
     taskPickerGroups,
@@ -50,12 +51,20 @@ export function TaskPageRepositoryScope({ model }: Props): React.JSX.Element {
           }
         }
       : undefined
+  // Submodule sources come from GitHub remotes; other providers list projects only.
+  const groups = useMemo(
+    () =>
+      taskSource === 'github'
+        ? taskPickerGroups
+        : taskPickerGroups.map((group) => ({ ...group, submodules: undefined })),
+    [taskPickerGroups, taskSource]
+  )
   return (
     <>
       {/* Repository-backed Project rows follow this selection in both GitHub modes. */}
       <div className="min-w-0 max-w-[220px] shrink" title={taskSourceContextSummary.title}>
         <TaskProjectSourceCombobox
-          groups={taskPickerGroups}
+          groups={groups}
           selected={repoSelection}
           getRepoHostLabel={getTaskPickerRepoHostLabel}
           scopeOption={allOfGitHubOption}
@@ -63,7 +72,7 @@ export function TaskPageRepositoryScope({ model }: Props): React.JSX.Element {
             if (allOfGitHubOption?.selected) {
               setGithubPRScope('projects')
             }
-            const normalized = normalizeTaskRepoSelection(eligibleRepos, next)
+            const normalized = normalizeSelection(next)
             setRepoSelection(normalized)
             void updateSettings({
               defaultRepoSelection: [...normalized]
@@ -77,10 +86,12 @@ export function TaskPageRepositoryScope({ model }: Props): React.JSX.Element {
             if (allOfGitHubOption?.selected) {
               setGithubPRScope('projects')
             }
-            const allIds = new Set(taskPickerRepos.map((r) => r.id))
+            const submoduleIds = [...repoSelection].filter(isTaskSubmoduleRepoId)
+            const allIds = new Set([...taskPickerRepos.map((r) => r.id), ...submoduleIds])
             setRepoSelection(allIds)
+            // Null keeps new projects picked; picked submodules need the explicit list.
             void updateSettings({
-              defaultRepoSelection: null
+              defaultRepoSelection: submoduleIds.length > 0 ? [...allIds] : null
             }).catch(() => {
               toast.error(
                 t('auto.components.TaskPage.dfd72673e7', 'Failed to save project selection.')

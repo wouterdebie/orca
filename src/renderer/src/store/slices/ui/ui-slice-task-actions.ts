@@ -9,6 +9,7 @@ import {
 import { PER_REPO_FETCH_LIMIT } from '../../../../../shared/work-items/work-item-pagination'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
+import { isTaskSubmoduleRepoId } from '../../../../../shared/work-items/task-submodule-source'
 
 const LINEAR_TASK_PREFETCH_LIMIT = 36
 
@@ -134,7 +135,8 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
           const persisted = state.settings?.defaultRepoSelection
           if (Array.isArray(persisted)) {
             const selected = eligibleRepos.filter((repo) => persisted.includes(repo.id))
-            if (selected.length > 0) {
+            // Submodule picks resolve only once Tasks lists them; don't widen to every project.
+            if (selected.length > 0 || persisted.some(isTaskSubmoduleRepoId)) {
               return selected
             }
           }

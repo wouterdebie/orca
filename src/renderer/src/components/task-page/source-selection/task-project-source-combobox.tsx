@@ -20,8 +20,11 @@ import {
   hasMultipleTaskProjectHosts,
   hasMultipleTaskProjectHostsInGroup,
   isTaskProjectGroupSelected,
-  selectedTaskProjectGroups
+  selectedTaskProjectGroups,
+  toggleTaskProjectSelection,
+  toggleTaskSubmoduleSelection
 } from './task-project-source-combobox-model'
+import { TaskProjectSourceSubmoduleRows } from './task-project-source-submodule-rows'
 
 type TaskProjectSourceStatus = {
   label: string
@@ -39,6 +42,8 @@ type TaskProjectSourceComboboxProps = {
   triggerClassName?: string
   scopeOption?: TaskProjectSourceScopeOption
 }
+
+const NO_PICKS: ReadonlySet<string> = new Set()
 
 function getProjectDetail(
   group: TaskProjectPickerGroup,
@@ -90,7 +95,9 @@ export default function TaskProjectSourceCombobox({
     if (!trimmed) {
       return groups
     }
-    return groups.filter((group) => searchRepos(group.sources, trimmed).length > 0)
+    return groups.filter(
+      (group) => searchRepos([...group.sources, ...(group.submodules ?? [])], trimmed).length > 0
+    )
   }, [groups, query])
   const showHostLabels = useMemo(() => hasMultipleTaskProjectHosts(groups), [groups])
   const scopeSelected = scopeOption?.selected === true
@@ -140,27 +147,18 @@ export default function TaskProjectSourceCombobox({
 
   useEffect(() => clearSourceMenuCloseTimer, [clearSourceMenuCloseTimer])
 
-  const toggleProject = useCallback(
-    (group: TaskProjectPickerGroup) => {
-      if (scopeSelected) {
-        onChange(new Set([group.repo.id]))
-        return
+  const applyPick = useCallback(
+    (next: Set<string> | null) => {
+      if (next) {
+        onChange(next)
       }
-      const next = new Set(selected)
-      const selectedSource = group.sources.find((source) => next.has(source.id))
-      if (selectedSource) {
-        if (selectedTaskProjectGroups(groups, selected).length <= 1) {
-          return
-        }
-        for (const source of group.sources) {
-          next.delete(source.id)
-        }
-      } else {
-        next.add(group.repo.id)
-      }
-      onChange(next)
     },
-    [groups, onChange, scopeSelected, selected]
+    [onChange]
+  )
+  const toggleProject = useCallback(
+    (group: TaskProjectPickerGroup) =>
+      applyPick(toggleTaskProjectSelection(groups, selected, group, scopeSelected)),
+    [applyPick, groups, scopeSelected, selected]
   )
 
   const selectProjectSource = useCallback(
@@ -267,122 +265,143 @@ export default function TaskProjectSourceCombobox({
               const hasSourceMenu = group.sources.length > 1
               const showSourceHostLabels = hasMultipleTaskProjectHostsInGroup(group)
               return (
-                <div
-                  key={group.projectKey}
-                  onMouseEnter={() => {
-                    setCommandValue(group.repo.id)
-                    if (hasSourceMenu) {
-                      setSourceMenuHover(group.projectKey, 'row', true)
-                    }
-                  }}
-                  onMouseLeave={() => {
-                    if (hasSourceMenu) {
-                      setSourceMenuHover(group.projectKey, 'row', false)
-                    }
-                  }}
-                  className={cn(
-                    'group/source-row flex items-stretch transition-colors hover:bg-accent hover:text-accent-foreground',
-                    commandValue === group.repo.id && 'bg-accent text-accent-foreground'
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleProject(group)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left text-xs"
-                  >
-                    <Check
-                      className={cn(
-                        'size-3 text-muted-foreground',
-                        selectedProject ? 'opacity-70' : 'opacity-0'
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <span className="inline-flex items-center gap-1.5 text-xs">
-                        <RepoBadgeLabel
-                          name={group.repo.displayName}
-                          color={group.repo.badgeColor}
-                          repo={group.repo}
-                          className="max-w-full"
-                        />
-                      </span>
-                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{detail}</p>
-                    </div>
-                  </button>
-                  {hasSourceMenu ? (
-                    <Popover
-                      open={sourceMenuProjectKey === group.projectKey}
-                      onOpenChange={(nextOpen) =>
-                        setSourceMenuProjectKey(nextOpen ? group.projectKey : null)
+                <React.Fragment key={group.projectKey}>
+                  <div
+                    onMouseEnter={() => {
+                      setCommandValue(group.repo.id)
+                      if (hasSourceMenu) {
+                        setSourceMenuHover(group.projectKey, 'row', true)
                       }
+                    }}
+                    onMouseLeave={() => {
+                      if (hasSourceMenu) {
+                        setSourceMenuHover(group.projectKey, 'row', false)
+                      }
+                    }}
+                    className={cn(
+                      'group/source-row flex items-stretch transition-colors hover:bg-accent hover:text-accent-foreground',
+                      commandValue === group.repo.id && 'bg-accent text-accent-foreground'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleProject(group)}
+                      onMouseDown={(event) => event.preventDefault()}
+                      className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left text-xs"
                     >
-                      <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          title={t(
-                            'auto.components.task.project.source.combobox.chooseSource',
-                            'Choose task source'
-                          )}
-                          onClick={(event) => {
-                            event.preventDefault()
-                            event.stopPropagation()
-                          }}
-                          onMouseDown={(event) => event.preventDefault()}
-                          className="flex w-8 shrink-0 items-center justify-center text-muted-foreground"
-                        >
-                          <ChevronRight className="size-3.5" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        side="right"
-                        align="start"
-                        sideOffset={6}
-                        className="w-[min(280px,calc(100vw-1rem))] p-1"
-                        onMouseEnter={() => setSourceMenuHover(group.projectKey, 'content', true)}
-                        onMouseLeave={() => setSourceMenuHover(group.projectKey, 'content', false)}
+                      <Check
+                        className={cn(
+                          'size-3 text-muted-foreground',
+                          selectedProject ? 'opacity-70' : 'opacity-0'
+                        )}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs">
+                          <RepoBadgeLabel
+                            name={group.repo.displayName}
+                            color={group.repo.badgeColor}
+                            repo={group.repo}
+                            className="max-w-full"
+                          />
+                        </span>
+                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                          {detail}
+                        </p>
+                      </div>
+                    </button>
+                    {hasSourceMenu ? (
+                      <Popover
+                        open={sourceMenuProjectKey === group.projectKey}
+                        onOpenChange={(nextOpen) =>
+                          setSourceMenuProjectKey(nextOpen ? group.projectKey : null)
+                        }
                       >
-                        <div className="py-1">
-                          {group.sources.map((source) => {
-                            const status = getRepoSourceStatus?.(source)
-                            const sourceSelected = source.id === selectedSource.id
-                            const sourceDetail = getSourceDetail(source, status)
-                            return (
-                              <button
-                                key={source.id}
-                                type="button"
-                                disabled={status?.disabled}
-                                title={status?.title}
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => selectProjectSource(group, source)}
-                                className={cn(
-                                  'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground',
-                                  status?.disabled && 'cursor-not-allowed opacity-50'
-                                )}
-                              >
-                                <Check
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            title={t(
+                              'auto.components.task.project.source.combobox.chooseSource',
+                              'Choose task source'
+                            )}
+                            onClick={(event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                            }}
+                            onMouseDown={(event) => event.preventDefault()}
+                            className="flex w-8 shrink-0 items-center justify-center text-muted-foreground"
+                          >
+                            <ChevronRight className="size-3.5" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="right"
+                          align="start"
+                          sideOffset={6}
+                          className="w-[min(280px,calc(100vw-1rem))] p-1"
+                          onMouseEnter={() => setSourceMenuHover(group.projectKey, 'content', true)}
+                          onMouseLeave={() =>
+                            setSourceMenuHover(group.projectKey, 'content', false)
+                          }
+                        >
+                          <div className="py-1">
+                            {group.sources.map((source) => {
+                              const status = getRepoSourceStatus?.(source)
+                              const sourceSelected = source.id === selectedSource.id
+                              const sourceDetail = getSourceDetail(source, status)
+                              return (
+                                <button
+                                  key={source.id}
+                                  type="button"
+                                  disabled={status?.disabled}
+                                  title={status?.title}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => selectProjectSource(group, source)}
                                   className={cn(
-                                    'size-3 text-muted-foreground',
-                                    sourceSelected ? 'opacity-70' : 'opacity-0'
+                                    'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground',
+                                    status?.disabled && 'cursor-not-allowed opacity-50'
                                   )}
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-xs">
-                                    {showSourceHostLabels
-                                      ? (getRepoHostLabel?.(source) ?? source.displayName)
-                                      : source.displayName}
+                                >
+                                  <Check
+                                    className={cn(
+                                      'size-3 text-muted-foreground',
+                                      sourceSelected ? 'opacity-70' : 'opacity-0'
+                                    )}
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="truncate text-xs">
+                                      {showSourceHostLabels
+                                        ? (getRepoHostLabel?.(source) ?? source.displayName)
+                                        : source.displayName}
+                                    </div>
+                                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                                      {sourceDetail}
+                                    </p>
                                   </div>
-                                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                                    {sourceDetail}
-                                  </p>
-                                </div>
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    ) : null}
+                  </div>
+                  {group.submodules ? (
+                    <TaskProjectSourceSubmoduleRows
+                      projectName={group.repo.displayName}
+                      submodules={group.submodules}
+                      selected={scopeSelected ? NO_PICKS : selected}
+                      highlightedValue={commandValue}
+                      onHover={setCommandValue}
+                      onToggle={(submodule) =>
+                        applyPick(
+                          scopeSelected
+                            ? new Set([submodule.id])
+                            : toggleTaskSubmoduleSelection(groups, selected, submodule)
+                        )
+                      }
+                    />
                   ) : null}
-                </div>
+                </React.Fragment>
               )
             })}
           </CommandList>

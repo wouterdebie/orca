@@ -12,6 +12,7 @@ const GITHUB_WORK_ITEM_CHANNELS = [
   'gh:createIssue',
   'gh:listWorkItems',
   'gh:listViewerPullRequests',
+  'gh:listTaskSubmoduleSources',
   'gh:countWorkItems',
   'gh:workItem',
   'gh:workItemByOwnerRepo',
@@ -45,8 +46,13 @@ export function registerGitHubHandlers(
 
   clearChannels(GITHUB_WORK_ITEM_CHANNELS)
   registerLazyIpcHandleGroup(GITHUB_WORK_ITEM_CHANNELS, async (ipc) => {
-    const { registerGitHubWorkItemHandlers } = await import('./github-work-item-handlers')
+    const [{ registerGitHubWorkItemHandlers }, { registerGitHubTaskSubmoduleHandlers }] =
+      await Promise.all([
+        import('./github-work-item-handlers'),
+        import('./github-task-submodule-handlers')
+      ])
     registerGitHubWorkItemHandlers(store, ipc)
+    registerGitHubTaskSubmoduleHandlers(store, ipc)
   })
 
   clearChannels(GITHUB_PR_READ_CHANNELS)

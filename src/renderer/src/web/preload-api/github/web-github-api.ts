@@ -91,6 +91,11 @@ export function createGitHubApi(): WebGitHubApi {
         GITHUB_WEB_RPC_METHODS.listViewerPullRequests,
         args
       ),
+    listTaskSubmoduleSources: (args) =>
+      route<WebGitHubResult<'listTaskSubmoduleSources'>>(
+        GITHUB_WEB_RPC_METHODS.listTaskSubmoduleSources,
+        args
+      ),
     // The host gates its own WSL reads; the wake hint is for local IPC only.
     prChecks: ({ wakeWslDistro: _wake, ...args }) =>
       route<WebGitHubResult<'prChecks'>>(GITHUB_WEB_RPC_METHODS.prChecks, args),

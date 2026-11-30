@@ -1,11 +1,16 @@
 import type { TaskPageStoreBindingsModel } from './use-task-page-store-bindings'
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
+  countSelectedTaskProjects,
   getTaskEligibleRepos,
-  normalizeTaskRepoSelection,
   getDefaultTaskRepoSelection,
-  getTaskProjectPickerGroups
+  getOfferedTaskSubmoduleRepos,
+  getTaskProjectPickerGroups,
+  normalizeTaskSourceSelection,
+  withTaskSubmoduleGroups
 } from '../../../../shared/work-items/task-repo-selection'
+import { isTaskSubmoduleRepoId } from '../../../../shared/work-items/task-submodule-source'
+import { useTaskSubmoduleRepos } from '@/lib/work-items/github/task-submodule-repos'
 import { areStringSetsEqual } from '@/components/task-page/task-page-string-set-equality'
 import { buildSelectedReposKey } from '@/components/task-page/task-page-work-item-pagination'
 import {
@@ -41,87 +46,6 @@ export function useTaskPageRepoSelection(model: TaskPageStoreBindingsModel) {
     preflightStatusCurrent,
     linearConnected
   } = model
-  const eligibleRepos = useMemo(() => getTaskEligibleRepos(repos), [repos])
-
-  // Explicit repo preselection overrides saved defaults so repo-scoped entry points stay single-repo.
-  const resolvedInitialSelection = useMemo<ReadonlySet<string>>(() => {
-    const preferred = pageData.preselectedRepoId
-    if (preferred && eligibleRepos.some((repo) => repo.id === preferred)) {
-      return new Set([preferred])
-    }
-    const persisted = settings?.defaultRepoSelection
-    if (Array.isArray(persisted)) {
-      return normalizeTaskRepoSelection(eligibleRepos, new Set(persisted))
-    }
-    return getDefaultTaskRepoSelection(eligibleRepos)
-  }, [eligibleRepos, pageData.preselectedRepoId, settings?.defaultRepoSelection])
-  const [repoSelection, setRepoSelection] = useState<ReadonlySet<string>>(resolvedInitialSelection)
-  const taskPickerGroups = useMemo(
-    () => getTaskProjectPickerGroups(eligibleRepos, repoSelection),
-    [eligibleRepos, repoSelection]
-  )
-  const taskPickerRepos = useMemo(
-    () => taskPickerGroups.map((group) => group.repo),
-    [taskPickerGroups]
-  )
-
-  // Prune removed repos while preserving sticky-all and unchanged Set identity to avoid fetch churn.
-  const prevTaskPickerCountRef = useRef(taskPickerRepos.length)
-  useEffect(() => {
-    const prevCount = prevTaskPickerCountRef.current
-    prevTaskPickerCountRef.current = taskPickerRepos.length
-    const eligibleIds = new Set(eligibleRepos.map((r) => r.id))
-    const wasAll = repoSelection.size === prevCount && prevCount > 0
-    const pruned = new Set<string>()
-    for (const id of repoSelection) {
-      if (eligibleIds.has(id)) {
-        pruned.add(id)
-      }
-    }
-    if (wasAll) {
-      const allNow = new Set(taskPickerRepos.map((repo) => repo.id))
-      if (!areStringSetsEqual(allNow, repoSelection)) {
-        setRepoSelection(allNow)
-      }
-      return
-    }
-    if (pruned.size === 0 && eligibleIds.size === 0) {
-      return
-    }
-    const normalized = normalizeTaskRepoSelection(eligibleRepos, pruned)
-    if (!areStringSetsEqual(normalized, repoSelection)) {
-      setRepoSelection(normalized)
-    }
-  }, [eligibleRepos, repoSelection, taskPickerRepos])
-  const selectedRepos = useMemo(
-    () => eligibleRepos.filter((r) => repoSelection.has(r.id)),
-    [eligibleRepos, repoSelection]
-  )
-
-  // Reuse this provider-independent key while GitLab supplies no projectRef; adding one requires GitLab provider identity in the key.
-  const selectedReposKey = useMemo(
-    () => buildSelectedReposKey(selectedRepos, (r) => getTaskPageRepoSourceContext(r, 'github')),
-    [selectedRepos]
-  )
-
-  const primaryRepo = selectedRepos[0] ?? null
-  const linearWorkspaces = linearStatus.workspaces ?? []
-  const selectedLinearWorkspaceId =
-    linearStatus.selectedWorkspaceId ??
-    linearStatus.activeWorkspaceId ??
-    linearWorkspaces[0]?.id ??
-    null
-  const selectedLinearWorkspace =
-    selectedLinearWorkspaceId && selectedLinearWorkspaceId !== 'all'
-      ? (linearWorkspaces.find((workspace) => workspace.id === selectedLinearWorkspaceId) ?? null)
-      : null
-  const jiraSites = useMemo(() => jiraStatus.sites ?? [], [jiraStatus.sites])
-  const selectedJiraSiteId =
-    jiraStatus.selectedSiteId ?? jiraStatus.activeSiteId ?? jiraSites[0]?.id ?? null
-  const selectedJiraSite =
-    selectedJiraSiteId && selectedJiraSiteId !== 'all'
-      ? (jiraSites.find((site) => site.id === selectedJiraSiteId) ?? null)
-      : null
   const preferredVisibleTaskProviders = useMemo(
     () => normalizeVisibleTaskProviders(settings?.visibleTaskProviders),
     [settings?.visibleTaskProviders]
@@ -145,6 +69,120 @@ export function useTaskPageRepoSelection(model: TaskPageStoreBindingsModel) {
       preflightStatus?.glab?.installed
     ]
   )
+  const eligibleRepos = useMemo(() => getTaskEligibleRepos(repos), [repos])
+  const listedSubmodules = useTaskSubmoduleRepos(
+    eligibleRepos,
+    visibleTaskProviders.includes('github')
+  )
+  const { isListingPending } = listedSubmodules
+  const submoduleRepos = useMemo(
+    () => getOfferedTaskSubmoduleRepos(listedSubmodules.repos, eligibleRepos),
+    [eligibleRepos, listedSubmodules.repos]
+  )
+  // Submodules follow the projects so the primary repo stays a project whenever one is picked.
+  const taskSourceRepos = useMemo(
+    () => (submoduleRepos.length > 0 ? [...eligibleRepos, ...submoduleRepos] : eligibleRepos),
+    [eligibleRepos, submoduleRepos]
+  )
+  const normalizeSelection = useCallback(
+    (selection: ReadonlySet<string>) =>
+      normalizeTaskSourceSelection(eligibleRepos, submoduleRepos, selection, isListingPending),
+    [eligibleRepos, isListingPending, submoduleRepos]
+  )
+
+  // Explicit repo preselection overrides saved defaults so repo-scoped entry points stay single-repo.
+  const resolvedInitialSelection = useMemo<ReadonlySet<string>>(() => {
+    const preferred = pageData.preselectedRepoId
+    if (preferred && taskSourceRepos.some((repo) => repo.id === preferred)) {
+      return new Set([preferred])
+    }
+    const persisted = settings?.defaultRepoSelection
+    if (Array.isArray(persisted)) {
+      return normalizeSelection(new Set(persisted))
+    }
+    return getDefaultTaskRepoSelection(eligibleRepos)
+  }, [
+    eligibleRepos,
+    normalizeSelection,
+    pageData.preselectedRepoId,
+    settings?.defaultRepoSelection,
+    taskSourceRepos
+  ])
+  const [repoSelection, setRepoSelection] = useState<ReadonlySet<string>>(resolvedInitialSelection)
+  const taskPickerGroups = useMemo(
+    () =>
+      withTaskSubmoduleGroups(
+        getTaskProjectPickerGroups(eligibleRepos, repoSelection),
+        submoduleRepos
+      ),
+    [eligibleRepos, repoSelection, submoduleRepos]
+  )
+  const taskPickerRepos = useMemo(
+    () => taskPickerGroups.map((group) => group.repo),
+    [taskPickerGroups]
+  )
+
+  // Prune removed repos while preserving sticky-all and unchanged Set identity to avoid fetch churn.
+  const prevTaskPickerCountRef = useRef(taskPickerRepos.length)
+  useEffect(() => {
+    const prevCount = prevTaskPickerCountRef.current
+    prevTaskPickerCountRef.current = taskPickerRepos.length
+    const eligibleIds = new Set(eligibleRepos.map((r) => r.id))
+    const wasAll = countSelectedTaskProjects(repoSelection) === prevCount && prevCount > 0
+    const normalized = normalizeSelection(repoSelection)
+    if (wasAll) {
+      const allNow = new Set(taskPickerRepos.map((repo) => repo.id))
+      for (const id of normalized) {
+        if (isTaskSubmoduleRepoId(id)) {
+          allNow.add(id)
+        }
+      }
+      if (!areStringSetsEqual(allNow, repoSelection)) {
+        setRepoSelection(allNow)
+      }
+      return
+    }
+    if (eligibleIds.size === 0) {
+      return
+    }
+    if (!areStringSetsEqual(normalized, repoSelection)) {
+      setRepoSelection(normalized)
+    }
+  }, [eligibleRepos, normalizeSelection, repoSelection, taskPickerRepos])
+  const selectedRepos = useMemo(
+    () => taskSourceRepos.filter((r) => repoSelection.has(r.id)),
+    [repoSelection, taskSourceRepos]
+  )
+  // GitLab reads projects only: submodule sources come from GitHub remotes.
+  const selectedProjectRepos = useMemo(
+    () => selectedRepos.filter((repo) => !isTaskSubmoduleRepoId(repo.id)),
+    [selectedRepos]
+  )
+
+  // Reuse this provider-independent key while GitLab supplies no projectRef; adding one requires GitLab provider identity in the key.
+  const selectedReposKey = useMemo(
+    () => buildSelectedReposKey(selectedRepos, (r) => getTaskPageRepoSourceContext(r, 'github')),
+    [selectedRepos]
+  )
+
+  const primaryRepo = selectedProjectRepos[0] ?? null
+  const linearWorkspaces = linearStatus.workspaces ?? []
+  const selectedLinearWorkspaceId =
+    linearStatus.selectedWorkspaceId ??
+    linearStatus.activeWorkspaceId ??
+    linearWorkspaces[0]?.id ??
+    null
+  const selectedLinearWorkspace =
+    selectedLinearWorkspaceId && selectedLinearWorkspaceId !== 'all'
+      ? (linearWorkspaces.find((workspace) => workspace.id === selectedLinearWorkspaceId) ?? null)
+      : null
+  const jiraSites = useMemo(() => jiraStatus.sites ?? [], [jiraStatus.sites])
+  const selectedJiraSiteId =
+    jiraStatus.selectedSiteId ?? jiraStatus.activeSiteId ?? jiraSites[0]?.id ?? null
+  const selectedJiraSite =
+    selectedJiraSiteId && selectedJiraSiteId !== 'all'
+      ? (jiraSites.find((site) => site.id === selectedJiraSiteId) ?? null)
+      : null
   const sourceOptions = getSourceOptions()
   const githubModeButtons = getGitHubModeButtons()
   const linearModeOptions = getLinearModeOptions()
@@ -250,6 +288,11 @@ export function useTaskPageRepoSelection(model: TaskPageStoreBindingsModel) {
   nextModel.linearDisplayPropertyOptions = linearDisplayPropertyOptions
   nextModel.visibleSourceOptions = visibleSourceOptions
   nextModel.hideTaskSource = hideTaskSource
-  return nextModel
+  return Object.assign(nextModel, {
+    submoduleRepos,
+    taskSourceRepos,
+    normalizeSelection,
+    selectedProjectRepos
+  })
 }
 export type TaskPageRepoSelectionModel = ReturnType<typeof useTaskPageRepoSelection>

@@ -17,6 +17,10 @@ import type {
 } from '../../../shared/github/work-items/viewer-pull-requests'
 import type { GitHubCreateIssueResult } from '../../../shared/work-items/issue-mutation-types'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
+import type {
+  TaskSubmoduleSource,
+  TaskSubmoduleSourcesArgs
+} from '../../../shared/work-items/task-submodule-source'
 import type { PreloadApi } from '../../api-types'
 
 export const ghPullRequestsAndWorkItemsApi = {
@@ -135,6 +139,8 @@ export const ghPullRequestsAndWorkItemsApi = {
     ipcRenderer.invoke('gh:listWorkItems', args),
   listViewerPullRequests: (args: ListViewerPullRequestsArgs): Promise<ViewerPullRequestsResult> =>
     ipcRenderer.invoke('gh:listViewerPullRequests', args),
+  listTaskSubmoduleSources: (args: TaskSubmoduleSourcesArgs): Promise<TaskSubmoduleSource[]> =>
+    ipcRenderer.invoke('gh:listTaskSubmoduleSources', args),
   prChecks: (args: {
     repoPath: string
     repoId?: string | null

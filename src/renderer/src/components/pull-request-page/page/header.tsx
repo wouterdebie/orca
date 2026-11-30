@@ -46,7 +46,8 @@ export function PullRequestPageHeader({
   stateActions,
   onOpenOrUsePR,
   onUseWorkItem,
-  canStartWorkspace
+  canStartWorkspace,
+  startWorkspaceUnavailableReason
 }: {
   workItem: GitHubWorkItem
   displayWorkItem: GitHubWorkItem | null
@@ -62,6 +63,7 @@ export function PullRequestPageHeader({
   onUseWorkItem: () => void
   /** A pull request outside every project has no repository to start a workspace in. */
   canStartWorkspace: boolean
+  startWorkspaceUnavailableReason?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -145,6 +147,7 @@ export function PullRequestPageHeader({
           size="toolbar"
           className="@max-lg:hidden"
           disabled={!canStartWorkspace}
+          title={startWorkspaceUnavailableReason}
           onClick={onOpenOrUsePR}
           aria-label={workspaceActionLabel}
         >

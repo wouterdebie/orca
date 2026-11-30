@@ -15,6 +15,7 @@ import type { GitLabDialogRepoSelector } from '../../gitlab-item-dialog/gitlab-i
 import type { GitLabWorkItem, GitLabTodo } from '../../../../../shared/gitlab/gitlab-types'
 import { getTaskPageRepoSourceContext } from '../../../lib/work-items/task-repo-source-context'
 import { isGitLabIssueFilter, isGitLabMRFilter } from '../task-page-source-context'
+import { isTaskSubmoduleRepoId } from '../../../../../shared/work-items/task-submodule-source'
 
 // Leave headroom below the runtime RPC foreground concurrency of eight for sidebar and other callers.
 export const GITLAB_TASK_FETCH_CONCURRENCY = 6
@@ -117,7 +118,7 @@ export function useTaskPageGitLabLoading<Model extends GitLabLoadingInput>(model
       return
     }
     // Exclude folder workspaces without project remotes; read each repo on the host holding its GitLab sign-in.
-    const eligibleRepos = selectedRepos
+    const eligibleRepos = selectedRepos.filter((repo) => !isTaskSubmoduleRepoId(repo.id))
     if (eligibleRepos.length === 0) {
       setGitlabItems([])
       setGitlabListQueryKey(currentListQueryKey)

@@ -59,6 +59,12 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
       })
   }),
   defineMethod({
+    name: 'github.listTaskSubmoduleSources',
+    permission: 'workspace',
+    params: RepoSelector,
+    handler: async (params, { runtime }) => runtime.listRepoTaskSubmoduleSources(params.repo)
+  }),
+  defineMethod({
     name: 'github.listIssues',
     permission: 'workspace',
     params: IssuesList,

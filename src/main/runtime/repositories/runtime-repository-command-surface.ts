@@ -181,6 +181,7 @@ export function installRuntimeRepositoryCommandSurface(
     createStackedHostedReview: reviews.createStackedHostedReview.bind(reviews),
     listRepoWorkItems: queries.listRepoWorkItems.bind(queries),
     listRepoViewerPullRequests: queries.listRepoViewerPullRequests.bind(queries),
+    listRepoTaskSubmoduleSources: queries.listRepoTaskSubmoduleSources.bind(queries),
     listRepoIssues: queries.listRepoIssues.bind(queries),
     getRepoWorkItem: queries.getRepoWorkItem.bind(queries),
     getRepoWorkItemByOwnerRepo: queries.getRepoWorkItemByOwnerRepo.bind(queries),

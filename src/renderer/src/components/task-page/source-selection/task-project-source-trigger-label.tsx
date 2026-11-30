@@ -1,7 +1,10 @@
 import RepoBadgeLabel from '@/components/repo/RepoBadgeLabel'
 import { useTranslate } from '@/i18n/use-translate'
 import type { TaskProjectPickerGroup } from '../../../../../shared/work-items/task-repo-selection'
-import { selectedTaskProjectGroups } from './task-project-source-combobox-model'
+import {
+  selectedTaskProjectGroups,
+  selectedTaskSubmodules
+} from './task-project-source-combobox-model'
 
 /** The picker trigger: a chosen scope, all projects, or the first picked projects. */
 export function TaskProjectSourceTriggerLabel({
@@ -25,24 +28,29 @@ export function TaskProjectSourceTriggerLabel({
     )
   }
   const selectedProjectGroups = selectedTaskProjectGroups(groups, selected)
+  const submodules = selectedTaskSubmodules(groups, selected)
   if (selectedProjectGroups.length === groups.length) {
     return (
       <span className="inline-flex min-w-0 items-center gap-1.5">
         {t('auto.components.task.project.source.combobox.allProjects', 'All projects')}
+        {submodules.length > 0 ? (
+          <span className="text-muted-foreground">+{submodules.length}</span>
+        ) : null}
       </span>
     )
   }
-  const [first, second, ...rest] = selectedProjectGroups
+  const [first, second, ...rest] = [
+    ...selectedProjectGroups.map((group) => group.repo),
+    ...submodules
+  ]
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
       {first ? (
-        <RepoBadgeLabel
-          name={first.repo.displayName}
-          color={first.repo.badgeColor}
-          repo={first.repo}
-        />
+        <RepoBadgeLabel name={first.displayName} color={first.badgeColor} repo={first} />
       ) : null}
-      {second ? <span className="text-muted-foreground">, {second.repo.displayName}</span> : null}
+      {second ? (
+        <span className="min-w-0 truncate text-muted-foreground">, {second.displayName}</span>
+      ) : null}
       {rest.length > 0 ? <span className="text-muted-foreground">+{rest.length}</span> : null}
     </span>
   )

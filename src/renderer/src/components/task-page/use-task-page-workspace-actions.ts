@@ -14,6 +14,8 @@ import {
   getGitLabWorkItemWorkspaceSeed
 } from './task-page-source-context'
 import { getTaskPageRepoSourceContext } from '../../lib/work-items/task-repo-source-context'
+import { isTaskSubmoduleRepoId } from '../../../../shared/work-items/task-submodule-source'
+import { taskSubmoduleWorkspaceUnavailableReason } from '@/lib/work-items/github/task-submodule-repos'
 type TaskPageWorkspaceActionsInput = Pick<TaskPageSearchActionsModel, 'repos' | 'openModal'>
 
 export function useTaskPageWorkspaceActions<Model extends TaskPageWorkspaceActionsInput>(
@@ -22,6 +24,10 @@ export function useTaskPageWorkspaceActions<Model extends TaskPageWorkspaceActio
   const { repos, openModal } = model
   const openComposerForItem = useCallback(
     (item: GitHubWorkItem): void => {
+      if (isTaskSubmoduleRepoId(item.repoId)) {
+        toast.message(taskSubmoduleWorkspaceUnavailableReason())
+        return
+      }
       const linkedWorkItem: LinkedWorkItemSummary = {
         provider: 'github',
         type: item.type,

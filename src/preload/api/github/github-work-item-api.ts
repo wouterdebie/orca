@@ -46,6 +46,10 @@ import type {
   ViewerPullRequestsResult
 } from '../../../shared/github/work-items/viewer-pull-requests'
 import type {
+  TaskSubmoduleSource,
+  TaskSubmoduleSourcesArgs
+} from '../../../shared/work-items/task-submodule-source'
+import type {
   GitHubCreateIssueResult,
   GitHubIssueUpdate
 } from '../../../shared/work-items/issue-mutation-types'
@@ -123,6 +127,7 @@ export type GithubWorkItemApi = {
     wakeWslDistro?: boolean
   }) => Promise<ListWorkItemsResult<Omit<GitHubWorkItem, 'repoId'>>>
   listViewerPullRequests: (args: ListViewerPullRequestsArgs) => Promise<ViewerPullRequestsResult>
+  listTaskSubmoduleSources: (args: TaskSubmoduleSourcesArgs) => Promise<TaskSubmoduleSource[]>
   updateIssue: (
     args: GitHubRepoSelectorArgs & {
       number: number

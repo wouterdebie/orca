@@ -24,7 +24,7 @@ import {
   projectPRCheckOwner,
   completePRCheckOwnerScope
 } from '../../../../../../shared/github/checks/complete-pr-check-owner'
-import { getWorkItemRepo } from '@/lib/work-items/work-item-repo-row'
+import { getTaskSourceRepo } from '@/lib/work-items/github/task-submodule-repos'
 import type { GitHubWorkItem } from '../../../../../../shared/github/work-items/work-item-types'
 import type { TaskPageJiraCreationMetadataModel } from '../../jira/creation/use-task-page-jira-creation-metadata'
 import { deriveTaskPagePRCheckSummary } from '../../task-page-pr-check-summary'
@@ -37,7 +37,14 @@ export function useTaskPagePRCheckHydration(
   filteredWorkItems: GitHubWorkItem[],
   showPRManagementColumns: boolean
 ) {
-  const { repos, fetchPRChecks, taskSource, githubMode, patchTaskPageWorkItemRows } = model
+  const {
+    repos,
+    submoduleRepos,
+    fetchPRChecks,
+    taskSource,
+    githubMode,
+    patchTaskPageWorkItemRows
+  } = model
   const sourceContracts = useMemo(
     () =>
       model.selectedRepos.map((repo) => {
@@ -97,7 +104,7 @@ export function useTaskPagePRCheckHydration(
         if (item.type !== 'pr') {
           return
         }
-        const repo = getWorkItemRepo(repos, item)
+        const repo = getTaskSourceRepo(repos, submoduleRepos, item)
         if (!repo) {
           return
         }
@@ -215,7 +222,8 @@ export function useTaskPagePRCheckHydration(
       fetchPRChecks,
       model.paginationGenerationRef,
       patchTaskPageWorkItemRows,
-      repos
+      repos,
+      submoduleRepos
     ]
   )
   const projectListHidden = model.githubAllOfGitHubActive

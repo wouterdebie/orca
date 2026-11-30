@@ -38,8 +38,15 @@ import {
   storeBackedBranchSwitchSources
 } from '../integrations/git/runtime-branch-switch-host'
 import { OrcaRuntimeWithFileCommands } from './runtime-file-command-state'
-import { getWorktreeCreatePrefetchGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
+import {
+  getWorktreeCreatePrefetchGitOptions,
+  type LocalProjectGhExecOptions
+} from '../../workspaces/execution-host/project-runtime-git-options'
 import { projectGroupHookOwner } from '../../../shared/workspace-setup/hooks/workspace-hook-owner'
+import {
+  findTaskSubmoduleParentRepo,
+  parseTaskSubmoduleRepoId
+} from '../../../shared/work-items/task-submodule-source'
 
 export abstract class OrcaRuntimeWithRepositoryCommands extends OrcaRuntimeWithFileCommands {
   protected readonly gitCommands = new RuntimeGitCommands({
@@ -190,9 +197,33 @@ export abstract class OrcaRuntimeWithRepositoryCommands extends OrcaRuntimeWithF
     }
   }
 
+  /** GitHub calls also address a Tasks submodule source by its own repo id. */
+  protected async resolveGitHubRepoSelector(selector: string): Promise<Repo> {
+    const submodule = parseTaskSubmoduleRepoId(
+      selector.startsWith('id:') ? selector.slice('id:'.length) : selector
+    )
+    if (!submodule) {
+      return this.resolveRepoSelector(selector)
+    }
+    const parent = await this.resolveRepoSelector(`id:${submodule.parentRepoId}`)
+    const { resolveTaskSubmoduleRepo } =
+      await import('../../github/work-items/task-submodule-sources')
+    return resolveTaskSubmoduleRepo(
+      parent,
+      submodule.submodulePath,
+      this.getLocalGitExecutionOptionArgs(parent)[0] ?? {}
+    )
+  }
+
+  // A submodule source runs with its project's WSL distro and GitHub account.
+  protected getGitHubLocalGitArgs(repo: Repo): [] | [LocalProjectGhExecOptions] {
+    const parent = findTaskSubmoduleParentRepo(this.store?.getRepos() ?? [], repo)
+    return this.getLocalGitExecutionOptionArgs(parent ?? repo)
+  }
+
   protected readonly gitHubRepositoryQueries = new LazyRuntimeGitHubRepositoryQueryCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
+    resolveRepo: (selector) => this.resolveGitHubRepoSelector(selector),
+    getLocalGitArgs: (repo) => this.getGitHubLocalGitArgs(repo)
   })
 
   protected readonly gitLabQueryCommands = new LazyRuntimeGitLabQueryCommands({
@@ -220,19 +251,19 @@ export abstract class OrcaRuntimeWithRepositoryCommands extends OrcaRuntimeWithF
   })
 
   protected readonly gitHubReviewQueries = new LazyRuntimeGitHubReviewQueryCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
+    resolveRepo: (selector) => this.resolveGitHubRepoSelector(selector),
+    getLocalGitArgs: (repo) => this.getGitHubLocalGitArgs(repo)
   })
 
   protected readonly gitHubReviewMutations = new LazyRuntimeGitHubReviewMutationCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
+    resolveRepo: (selector) => this.resolveGitHubRepoSelector(selector),
+    getLocalGitArgs: (repo) => this.getGitHubLocalGitArgs(repo)
   })
 
   protected readonly gitHubIssueComments = new LazyRuntimeGitHubIssueCommentCommands({
     resolveTarget: (args) => this.resolveHostedReviewTarget(args),
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
+    resolveRepo: (selector) => this.resolveGitHubRepoSelector(selector),
+    getLocalGitArgs: (repo) => this.getGitHubLocalGitArgs(repo)
   })
 
   protected readonly gitHubProjectCommands = new LazyRuntimeGitHubProjectCommands()

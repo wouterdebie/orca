@@ -1,6 +1,7 @@
 import type { TaskPageGitHubListStateModel } from './listing/use-task-page-github-list-state'
 import { useAppStore } from '@/store/index'
 import { getWorkItemRepo } from '@/lib/work-items/work-item-repo-row'
+import { getTaskSourceRepo } from '@/lib/work-items/github/task-submodule-repos'
 import { githubTaskBinding } from '@/lib/work-items/github/github-task-observation'
 import { useState, useMemo, useLayoutEffect, useCallback, useEffect } from 'react'
 import type { ItemDialogTab } from '@/components/github/github-work-item-identity'
@@ -24,6 +25,7 @@ type TaskPageGitHubDetailInput = Pick<
   | 'pageData'
   | 'openTaskPage'
   | 'repos'
+  | 'submoduleRepos'
   | 'selectedRepos'
   | 'primaryRepo'
   | 'setGithubMode'
@@ -47,6 +49,7 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
     pageData,
     openTaskPage,
     repos,
+    submoduleRepos,
     selectedRepos,
     primaryRepo,
     setGithubMode,
@@ -90,7 +93,9 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
       appliedWorkItemsCacheQuery
     )
 
-  const drawerRepo = dialogWorkItemKey ? getWorkItemRepo(repos, dialogWorkItemKey) : undefined
+  const drawerRepo = dialogWorkItemKey
+    ? getTaskSourceRepo(repos, submoduleRepos, dialogWorkItemKey)
+    : undefined
   const dialogBinding = drawerRepo && githubTaskBinding(drawerRepo)
   // Keep cache patches in the clicked conversation when origin and upstream share an issue number.
   const readDialogWorkItem = useMemo(
@@ -131,7 +136,9 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
     pendingGithubScrollRestoreRef,
     taskListPositionRef
   ])
-  const dialogRepo = dialogWorkItem ? getWorkItemRepo(repos, dialogWorkItem) : undefined
+  const dialogRepo = dialogWorkItem
+    ? getTaskSourceRepo(repos, submoduleRepos, dialogWorkItem)
+    : undefined
   const dialogRepoPath = dialogRepo?.path ?? null
   const dialogSourceContext = useMemo(() => {
     if (!dialogWorkItem) {
@@ -206,7 +213,7 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
           preselectedRepoId: item.repoId,
           openGitHubWorkItem: item,
           openGitHubSourceContext: getTaskPageRepoSourceContext(
-            getWorkItemRepo(repos, item),
+            getTaskSourceRepo(repos, submoduleRepos, item),
             'github'
           ),
           openGitHubInitialTab: initialTab
@@ -224,6 +231,7 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
       openTaskPage,
       pendingGithubScrollRestoreRef,
       repos,
+      submoduleRepos,
       taskListPositionRef
     ]
   )

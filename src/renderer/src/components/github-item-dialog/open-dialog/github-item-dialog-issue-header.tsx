@@ -27,6 +27,7 @@ import { formatRelativeTime } from '@/components/github/work-item-state-presenta
 import { Trans } from 'react-i18next'
 import { i18n } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { taskSourceStartUnavailableReason } from '@/lib/work-items/github/task-submodule-repos'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import { WorkItemIssueSourceIndicator } from './work-item-issue-source-indicator'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
@@ -224,6 +225,8 @@ export function GitHubItemDialogIssueHeader({
                 type="button"
                 size="sm"
                 onClick={() => onUse(workItem)}
+                disabled={!!taskSourceStartUnavailableReason(workItem.repoId)}
+                title={taskSourceStartUnavailableReason(workItem.repoId)}
                 className="gap-1.5 whitespace-nowrap"
                 aria-label={t('auto.components.GitHubItemDialog.0ab4664a8b', 'Start workspace')}
               >

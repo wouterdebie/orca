@@ -39,3 +39,52 @@ export function hasMultipleTaskProjectHosts(groups: readonly TaskProjectPickerGr
 export function hasMultipleTaskProjectHostsInGroup(group: TaskProjectPickerGroup): boolean {
   return hasMultipleTaskProjectHosts([group])
 }
+
+export function selectedTaskSubmodules(
+  groups: readonly TaskProjectPickerGroup[],
+  selected: ReadonlySet<string>
+): Repo[] {
+  return groups.flatMap((group) => group.submodules ?? []).filter((repo) => selected.has(repo.id))
+}
+
+function hasPicks(groups: readonly TaskProjectPickerGroup[], selected: ReadonlySet<string>) {
+  return (
+    selectedTaskProjectGroups(groups, selected).length > 0 ||
+    selectedTaskSubmodules(groups, selected).length > 0
+  )
+}
+
+/** Toggles a project; null when that would leave nothing picked. A chosen scope gives way to it. */
+export function toggleTaskProjectSelection(
+  groups: readonly TaskProjectPickerGroup[],
+  selected: ReadonlySet<string>,
+  group: TaskProjectPickerGroup,
+  scopeSelected: boolean
+): Set<string> | null {
+  if (scopeSelected) {
+    return new Set([group.repo.id])
+  }
+  const next = new Set(selected)
+  if (!group.sources.some((source) => next.has(source.id))) {
+    next.add(group.repo.id)
+    return next
+  }
+  for (const source of group.sources) {
+    next.delete(source.id)
+  }
+  return hasPicks(groups, next) ? next : null
+}
+
+/** Toggles one submodule source; null when that would leave nothing picked. */
+export function toggleTaskSubmoduleSelection(
+  groups: readonly TaskProjectPickerGroup[],
+  selected: ReadonlySet<string>,
+  submodule: Repo
+): Set<string> | null {
+  const next = new Set(selected)
+  if (!next.delete(submodule.id)) {
+    next.add(submodule.id)
+    return next
+  }
+  return hasPicks(groups, next) ? next : null
+}
