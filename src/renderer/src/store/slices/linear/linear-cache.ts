@@ -172,6 +172,10 @@ export function linearTeamsCacheKey(
   return `${workspaceId ?? 'default'}::teams`
 }
 
+export function linearIssueCacheKey(workspaceId: string | null | undefined, id: string): string {
+  return `${workspaceId ?? 'selected'}::${id}`
+}
+
 function linearWorkspaceSignature(workspace: LinearWorkspace): string {
   return [
     workspace.id,

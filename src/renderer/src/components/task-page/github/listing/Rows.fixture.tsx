@@ -6,10 +6,18 @@ import type { GitHubWorkItem } from '../../../../../../shared/github/work-items/
 import type { ProviderCheckSummary } from '../../../../../../shared/github/pull-requests/pull-request-types'
 import { parseTaskQuery } from '../../../../../../shared/work-items/task-query'
 import { GITHUB_PR_TASK_GRID_CLASS } from '../../task-page-source-context'
+import type { LinearIssue } from '../../../../../../shared/linear/issue-types'
+import type { LinearTeam } from '../../../../../../shared/linear/workspace-types'
+import { useAppStore } from '@/store'
+import { linearIssueCacheKey, linearTeamsCacheKey } from '@/store/slices/linear/linear-cache'
 import { TaskPageGitHubRows } from './Rows'
 import { TaskPageGitHubGroupByMenu } from './GroupByMenu'
-import { useTaskPageGitHubPRLanes } from './use-task-page-github-pr-lanes'
-import { saveGitHubPRListView } from './github-pr-list-view-storage'
+import {
+  useTaskPageGitHubPRGrouping,
+  useTaskPageGitHubPRListView
+} from './use-task-page-github-pr-grouping'
+import { useTaskPageGitHubPRTickets } from './use-task-page-github-pr-tickets'
+import { saveGitHubPRListView, type GitHubPRListView } from './github-pr-list-view-storage'
 import type { TaskPageGitHubRowsModel } from './task-page-github-rows-model'
 
 // Synthetic data only: invented repo, people and titles.
@@ -102,7 +110,98 @@ const SAMPLE_PRS: GitHubWorkItem[] = [
   })
 ]
 
-const ROW_MODEL: Omit<TaskPageGitHubRowsModel, 'githubListRows' | 'toggleGitHubPRLane'> = {
+// Branches (and one title) naming tickets of two sample Linear teams; titles stay those of the lane fixtures.
+const TICKET_FIELDS: Record<string, Partial<GitHubWorkItem>> = {
+  'Add retry budget to the sync worker': { branchName: 'sample-viewer/eng-142-sync-retry-budget' },
+  'Show sync errors inline on the settings page': {
+    branchName: 'sample-teammate/eng-142-inline-sync-errors'
+  },
+  'Cache avatar lookups per session': { branchName: 'sample-viewer/eng-138-avatar-cache' },
+  'Draft: rework the import wizard': { branchName: 'sample-viewer/eng-151-import-wizard' },
+  'Move theme tokens into one file': { branchName: 'sample-viewer/des-27-theme-tokens' },
+  'Fix keyboard focus in the command palette': { branchName: 'fix/palette-focus' },
+  'Rename the export menu items': {
+    branchName: 'sample-viewer/export-menu',
+    title: '[DES-27] Rename the export menu items'
+  },
+  'Bump the docs site generator': { branchName: 'dependabot/npm_and_yarn/docs-gen-2.4.1' },
+  'Split the large settings form': { branchName: 'sample-viewer/eng-138-settings-form' },
+  'Trim unused locale strings': { branchName: 'chore/trim-locales' }
+}
+const SAMPLE_TICKET_PRS = SAMPLE_PRS.map((item) => ({ ...item, ...TICKET_FIELDS[item.title] }))
+
+const WORKSPACE_ID = 'sample-workspace'
+const SAMPLE_TEAMS: LinearTeam[] = [
+  {
+    id: 'team-eng',
+    workspaceId: WORKSPACE_ID,
+    name: 'Engineering',
+    key: 'ENG',
+    url: 'https://linear.app/sample-org/team/ENG/all'
+  },
+  {
+    id: 'team-des',
+    workspaceId: WORKSPACE_ID,
+    name: 'Design',
+    key: 'DES',
+    url: 'https://linear.app/sample-org/team/DES/all'
+  }
+]
+const ticket = (
+  identifier: string,
+  title: string,
+  state: LinearIssue['state'],
+  team: LinearTeam
+): LinearIssue => ({
+  id: `issue-${identifier}`,
+  workspaceId: WORKSPACE_ID,
+  identifier,
+  title,
+  url: `https://linear.app/sample-org/issue/${identifier}`,
+  state,
+  team: { id: team.id, name: team.name, key: team.key },
+  labels: [],
+  labelIds: [],
+  priority: 0,
+  updatedAt: new Date().toISOString()
+})
+const [ENG, DES] = SAMPLE_TEAMS
+// ENG-151 is left unread: its header shows the key alone, as before a ticket loads.
+const SAMPLE_TICKETS = [
+  ticket(
+    'ENG-142',
+    'Make background sync resilient to flaky networks and slow proxies',
+    { name: 'In Progress', type: 'started', color: '#f2c94c' },
+    ENG
+  ),
+  ticket(
+    'ENG-138',
+    'Speed up the settings page',
+    { name: 'In Review', type: 'started', color: '#0f783c' },
+    ENG
+  ),
+  ticket(
+    'DES-27',
+    'Unify theme tokens across menus',
+    { name: 'Todo', type: 'unstarted', color: '#95a2b3' },
+    DES
+  )
+]
+// The real ticket hook reads these through the Linear store, as it would after a fetch.
+const LINEAR_STORE = {
+  linearTeamCache: { [linearTeamsCacheKey('all')]: { data: SAMPLE_TEAMS, fetchedAt: Date.now() } },
+  linearIssueCache: Object.fromEntries(
+    SAMPLE_TICKETS.map((issue) => [
+      linearIssueCacheKey(WORKSPACE_ID, issue.identifier),
+      { data: issue, fetchedAt: Date.now() }
+    ])
+  )
+}
+
+const ROW_MODEL: Omit<
+  TaskPageGitHubRowsModel,
+  'githubListRows' | 'toggleGitHubPRLane' | 'toggleGitHubPRTicket' | 'githubPRTickets'
+> = {
   repos: [],
   allWorktrees: [],
   selectedRepos: [],
@@ -117,7 +216,8 @@ const ROW_MODEL: Omit<TaskPageGitHubRowsModel, 'githubListRows' | 'toggleGitHubP
   githubTaskGridClass: GITHUB_PR_TASK_GRID_CLASS,
   ensurePRChecksLoaded: () => {},
   handleUseWorkItem: () => {},
-  handleOpenOrUseGitHubWorkItem: () => {}
+  handleOpenOrUseGitHubWorkItem: () => {},
+  openLinearDetailPage: () => {}
 }
 
 // GitHub requested a team the viewer is on, not the viewer; the list read marks it.
@@ -130,13 +230,38 @@ const TEAM_REQUESTED_PR = pr({
   checksSummary: checks('success')
 })
 
-function LaneListFrame({ items = SAMPLE_PRS }: { items?: GitHubWorkItem[] }): React.JSX.Element {
-  const lanes = useTaskPageGitHubPRLanes({
+const TICKET_UNAVAILABLE = { ticket: 'Connect Linear in Settings to group by ticket.' }
+
+function PRListFrame({
+  items = SAMPLE_PRS,
+  linearConnected = true
+}: {
+  items?: GitHubWorkItem[]
+  linearConnected?: boolean
+}): React.JSX.Element {
+  const { githubPRListView, setGitHubPRGroupBy, toggleGitHubPRLane, toggleGitHubPRTicket } =
+    useTaskPageGitHubPRListView()
+  const getCachedLinearTeams = useAppStore((s) => s.getCachedLinearTeams)
+  const listLinearTeams = useAppStore((s) => s.listLinearTeams)
+  const fetchLinearIssue = useAppStore((s) => s.fetchLinearIssue)
+  const groupBy =
+    githubPRListView.groupBy === 'ticket' && !linearConnected ? 'none' : githubPRListView.groupBy
+  const tickets = useTaskPageGitHubPRTickets({
+    enabled: groupBy === 'ticket',
+    items,
+    sourceContext: null,
+    getCachedLinearTeams,
+    listLinearTeams,
+    fetchLinearIssue
+  })
+  const grouping = useTaskPageGitHubPRGrouping({
+    view: githubPRListView,
     items,
     kind: 'prs',
     query: OPEN_QUERY,
     viewerLogin: VIEWER,
-    repos: []
+    repos: [],
+    ticketKeyOf: tickets.githubPRTicketKeyOf
   })
   return (
     <ConfirmationDialogProvider>
@@ -145,8 +270,9 @@ function LaneListFrame({ items = SAMPLE_PRS }: { items?: GitHubWorkItem[] }): Re
           <RailPageToolbar
             end={
               <TaskPageGitHubGroupByMenu
-                value={lanes.githubPRGroupBy}
-                onValueChange={lanes.setGitHubPRGroupBy}
+                value={groupBy}
+                onValueChange={setGitHubPRGroupBy}
+                unavailableReasons={linearConnected ? undefined : TICKET_UNAVAILABLE}
               />
             }
           />
@@ -154,8 +280,10 @@ function LaneListFrame({ items = SAMPLE_PRS }: { items?: GitHubWorkItem[] }): Re
             <TaskPageGitHubRows
               model={{
                 ...ROW_MODEL,
-                githubListRows: lanes.githubListRows,
-                toggleGitHubPRLane: lanes.toggleGitHubPRLane
+                githubListRows: grouping.githubListRows,
+                toggleGitHubPRLane,
+                toggleGitHubPRTicket,
+                githubPRTickets: tickets.githubPRTickets
               }}
             />
           </RailPageScroll>
@@ -165,53 +293,98 @@ function LaneListFrame({ items = SAMPLE_PRS }: { items?: GitHubWorkItem[] }): Re
   )
 }
 
+const view = (fields: Partial<GitHubPRListView>): GitHubPRListView => ({
+  groupBy: 'none',
+  collapsedLanes: [],
+  collapsedTickets: [],
+  ...fields
+})
+
+async function openGroupByMenu(frame: HTMLElement): Promise<void> {
+  frame.querySelector<HTMLButtonElement>('button[aria-label^="Group by"]')?.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      pointerType: 'mouse'
+    })
+  )
+  await new Promise((resolve) => setTimeout(resolve, 120))
+}
+
 export const lanes = defineFixture({
   width: 1240,
-  setup: () => saveGitHubPRListView({ groupBy: 'lane', collapsedLanes: [] }),
-  render: () => <LaneListFrame />
+  setup: () => saveGitHubPRListView(view({ groupBy: 'lane' })),
+  render: () => <PRListFrame />
 })
 
 export const collapsedLanes = defineFixture({
   width: 1240,
-  setup: () => saveGitHubPRListView({ groupBy: 'lane', collapsedLanes: ['draft', 'other'] }),
-  render: () => <LaneListFrame />
+  setup: () => saveGitHubPRListView(view({ groupBy: 'lane', collapsedLanes: ['draft', 'other'] })),
+  render: () => <PRListFrame />
 })
 
 export const narrow = defineFixture({
   width: 620,
-  setup: () => saveGitHubPRListView({ groupBy: 'lane', collapsedLanes: ['other'] }),
-  render: () => <LaneListFrame />
+  setup: () => saveGitHubPRListView(view({ groupBy: 'lane', collapsedLanes: ['other'] })),
+  render: () => <PRListFrame />
 })
 
 export const ungrouped = defineFixture({
   width: 1240,
-  setup: () => saveGitHubPRListView({ groupBy: 'none', collapsedLanes: [] }),
-  render: () => <LaneListFrame />
+  setup: () => saveGitHubPRListView(view({})),
+  render: () => <PRListFrame />
 })
 
 export const teamReview = defineFixture({
   width: 1240,
   setup: () =>
-    saveGitHubPRListView({
-      groupBy: 'lane',
-      collapsedLanes: ['ready_to_merge', 'waiting', 'draft', 'other']
-    }),
-  render: () => <LaneListFrame items={[TEAM_REQUESTED_PR, ...SAMPLE_PRS]} />
+    saveGitHubPRListView(
+      view({ groupBy: 'lane', collapsedLanes: ['ready_to_merge', 'waiting', 'draft', 'other'] })
+    ),
+  render: () => <PRListFrame items={[TEAM_REQUESTED_PR, ...SAMPLE_PRS]} />
 })
 
 export const groupByMenu = defineFixture({
   width: 1240,
-  setup: () => saveGitHubPRListView({ groupBy: 'lane', collapsedLanes: ['draft', 'other'] }),
-  render: () => <LaneListFrame />,
-  interact: async (frame) => {
-    frame.querySelector<HTMLButtonElement>('button[aria-label^="Group by"]')?.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        bubbles: true,
-        cancelable: true,
-        button: 0,
-        pointerType: 'mouse'
-      })
-    )
-    await new Promise((resolve) => setTimeout(resolve, 120))
-  }
+  setup: () => saveGitHubPRListView(view({ groupBy: 'lane', collapsedLanes: ['draft', 'other'] })),
+  render: () => <PRListFrame />,
+  interact: openGroupByMenu
+})
+
+export const tickets = defineFixture({
+  width: 1240,
+  store: LINEAR_STORE,
+  setup: () => saveGitHubPRListView(view({ groupBy: 'ticket' })),
+  render: () => <PRListFrame items={SAMPLE_TICKET_PRS} />
+})
+
+export const collapsedTickets = defineFixture({
+  width: 1240,
+  store: LINEAR_STORE,
+  setup: () =>
+    saveGitHubPRListView(view({ groupBy: 'ticket', collapsedTickets: ['DES-27', 'no-ticket'] })),
+  render: () => <PRListFrame items={SAMPLE_TICKET_PRS} />
+})
+
+export const ticketsNarrow = defineFixture({
+  width: 620,
+  store: LINEAR_STORE,
+  setup: () => saveGitHubPRListView(view({ groupBy: 'ticket', collapsedTickets: ['no-ticket'] })),
+  render: () => <PRListFrame items={SAMPLE_TICKET_PRS} />
+})
+
+export const ticketGroupByMenu = defineFixture({
+  width: 1240,
+  store: LINEAR_STORE,
+  setup: () => saveGitHubPRListView(view({ groupBy: 'ticket', collapsedTickets: ['no-ticket'] })),
+  render: () => <PRListFrame items={SAMPLE_TICKET_PRS} />,
+  interact: openGroupByMenu
+})
+
+export const ticketWithoutLinear = defineFixture({
+  width: 1240,
+  setup: () => saveGitHubPRListView(view({ groupBy: 'ticket' })),
+  render: () => <PRListFrame items={SAMPLE_TICKET_PRS} linearConnected={false} />,
+  interact: openGroupByMenu
 })

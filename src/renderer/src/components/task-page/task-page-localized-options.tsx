@@ -133,7 +133,8 @@ export const getGitHubPRGroupOptions = createLocalizedCatalog(
   (): { id: GitHubPRGroupBy; label: string }[] => {
     const labels: Record<GitHubPRGroupBy, string> = {
       none: translate('auto.components.TaskPage.50387522d7', 'No grouping'),
-      lane: translate('auto.components.TaskPage.prGroupByLane', 'Lane')
+      lane: translate('auto.components.TaskPage.prGroupByLane', 'Lane'),
+      ticket: translate('auto.components.TaskPage.prGroupByTicket', 'Ticket')
     }
     return GITHUB_PR_GROUP_BY_OPTIONS.map((id) => ({ id, label: labels[id] }))
   }

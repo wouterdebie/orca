@@ -7,7 +7,11 @@ import { deriveAdvertisedTotalPages } from '../../../../../../shared/work-items/
 import { GITHUB_PR_TASK_GRID_CLASS, GITHUB_TASK_GRID_CLASS } from '../../task-page-source-context'
 import { useTaskPageGitHubListPending } from './use-task-page-github-list-pending'
 import { useTaskPagePRCheckHydration } from '../pull-requests/use-task-page-pr-check-hydration'
-import { useTaskPageGitHubPRLanes } from './use-task-page-github-pr-lanes'
+import {
+  useTaskPageGitHubPRGrouping,
+  useTaskPageGitHubPRListView
+} from './use-task-page-github-pr-grouping'
+import { useTaskPageGitHubPRTickets } from './use-task-page-github-pr-tickets'
 export function useTaskPageGitHubListProjection(model: TaskPageJiraCreationMetadataModel) {
   const {
     tasksFiltering,
@@ -21,7 +25,13 @@ export function useTaskPageGitHubListProjection(model: TaskPageJiraCreationMetad
     githubWorkItemMutation,
     appliedTaskQuery,
     githubViewerLogin,
-    repos
+    repos,
+    linearConnected,
+    linearStatusReady,
+    linearTaskSourceContext,
+    getCachedLinearTeams,
+    listLinearTeams,
+    fetchLinearIssue
   } = model
   // Why: defense-in-depth — keep stale cache rows from leaking across the issue/PR split tabs.
   const applyTypeFilter = useCallback(
@@ -93,16 +103,33 @@ export function useTaskPageGitHubListProjection(model: TaskPageJiraCreationMetad
   const githubTaskGridClass = showPRManagementColumns
     ? GITHUB_PR_TASK_GRID_CLASS
     : GITHUB_TASK_GRID_CLASS
-  const prLanes = useTaskPageGitHubPRLanes({
+  const { githubPRListView, ...prListViewActions } = useTaskPageGitHubPRListView()
+  // A saved Ticket grouping waits out the Linear status check, then reads as none until Linear connects.
+  const githubPRTicketGroupingUnavailable = linearStatusReady && !linearConnected
+  const githubPRGroupBy =
+    githubPRListView.groupBy === 'ticket' && githubPRTicketGroupingUnavailable
+      ? 'none'
+      : githubPRListView.groupBy
+  const prTickets = useTaskPageGitHubPRTickets({
+    enabled: activeGithubTaskKind === 'prs' && githubPRGroupBy === 'ticket' && linearConnected,
+    items: filteredWorkItems,
+    sourceContext: linearTaskSourceContext,
+    getCachedLinearTeams,
+    listLinearTeams,
+    fetchLinearIssue
+  })
+  const prGrouping = useTaskPageGitHubPRGrouping({
+    view: githubPRListView,
     items: filteredWorkItems,
     kind: activeGithubTaskKind,
     query: appliedTaskQuery,
     viewerLogin: githubViewerLogin,
-    repos
+    repos,
+    ticketKeyOf: prTickets.githubPRTicketKeyOf
   })
   const ensurePRChecksLoaded = useTaskPagePRCheckHydration(
     model,
-    prLanes.githubPRCheckPriorityItems,
+    prGrouping.githubPRCheckPriorityItems,
     showPRManagementColumns
   )
   let lastLoadedPageIndex = 0
@@ -138,7 +165,11 @@ export function useTaskPageGitHubListProjection(model: TaskPageJiraCreationMetad
     showPRManagementColumns,
     githubTaskGridClass,
     ensurePRChecksLoaded,
-    ...prLanes,
+    githubPRGroupBy,
+    githubPRTicketGroupingUnavailable,
+    ...prListViewActions,
+    ...prGrouping,
+    githubPRTickets: prTickets.githubPRTickets,
     lastLoadedPageIndex,
     lastLoadedPageFull,
     fallbackTotalPages,

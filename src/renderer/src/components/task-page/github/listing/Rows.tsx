@@ -44,7 +44,7 @@ import {
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Button } from '@/components/ui/button'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import { TaskPageGitHubLaneHeader } from './LaneHeader'
+import { TaskPageGitHubGroupRow } from './GroupRow'
 
 export function TaskPageGitHubRows({
   model
@@ -60,7 +60,6 @@ export function TaskPageGitHubRows({
     openGitHubDetailPage,
     githubWorkItemMutation,
     githubListRows,
-    toggleGitHubPRLane,
     showGitHubTaskSkeletons,
     showPRManagementColumns,
     githubTaskGridClass,
@@ -72,15 +71,12 @@ export function TaskPageGitHubRows({
     <div className="divide-y divide-border/40">
       {!showGitHubTaskSkeletons &&
         githubListRows.map((row) => {
-          if (row.type === 'lane') {
+          if (row.type !== 'item') {
             return (
-              <TaskPageGitHubLaneHeader
-                key={`lane:${row.lane}`}
-                lane={row.lane}
-                count={row.count}
-                collapsed={row.collapsed}
-                gridClass={githubTaskGridClass}
-                onToggle={toggleGitHubPRLane}
+              <TaskPageGitHubGroupRow
+                key={row.type === 'lane' ? `lane:${row.lane}` : `ticket:${row.ticketKey ?? ''}`}
+                row={row}
+                model={model}
               />
             )
           }

@@ -15,10 +15,13 @@ import { isGitHubPRGroupBy, type GitHubPRGroupBy } from './github-pr-list-view-s
 
 export function TaskPageGitHubGroupByMenu({
   value,
-  onValueChange
+  onValueChange,
+  unavailableReasons
 }: {
   value: GitHubPRGroupBy
   onValueChange: (value: GitHubPRGroupBy) => void
+  /** Options that can't be picked right now, with the reason shown under them. */
+  unavailableReasons?: Partial<Record<GitHubPRGroupBy, string>>
 }): React.JSX.Element {
   const t = useTranslate()
   const options = getGitHubPRGroupOptions()
@@ -48,21 +51,37 @@ export function TaskPageGitHubGroupByMenu({
           ) : null}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(next) => {
-            if (isGitHubPRGroupBy(next)) {
+            if (isGitHubPRGroupBy(next) && !unavailableReasons?.[next]) {
               onValueChange(next)
             }
           }}
         >
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.id} value={option.id}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
+          {options.map((option) => {
+            const reason = unavailableReasons?.[option.id]
+            return reason ? (
+              <DropdownMenuRadioItem
+                key={option.id}
+                value={option.id}
+                // Why not `disabled`: menus keep disabled items focusable so keyboard users can read why.
+                aria-disabled
+                onSelect={(event) => event.preventDefault()}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="opacity-50">{option.label}</span>
+                  <span className="text-2xs font-normal text-muted-foreground">{reason}</span>
+                </span>
+              </DropdownMenuRadioItem>
+            ) : (
+              <DropdownMenuRadioItem key={option.id} value={option.id}>
+                {option.label}
+              </DropdownMenuRadioItem>
+            )
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

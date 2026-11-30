@@ -108,7 +108,8 @@ export function TaskPageGitHubListChrome({
     handleTaskSearchKeyDown,
     githubTasksBusy,
     githubPRGroupBy,
-    setGitHubPRGroupBy
+    setGitHubPRGroupBy,
+    githubPRTicketGroupingUnavailable
   } = model
   const savedPreset = normalizeGitHubTaskPreset(model.settings?.defaultTaskViewPreset)
   const savedQuery = getTaskPresetQuery(savedPreset)
@@ -307,7 +308,20 @@ export function TaskPageGitHubListChrome({
             presets={presets}
           />
           {activeGithubTaskKind === 'prs' ? (
-            <TaskPageGitHubGroupByMenu value={githubPRGroupBy} onValueChange={setGitHubPRGroupBy} />
+            <TaskPageGitHubGroupByMenu
+              value={githubPRGroupBy}
+              onValueChange={setGitHubPRGroupBy}
+              unavailableReasons={
+                githubPRTicketGroupingUnavailable
+                  ? {
+                      ticket: t(
+                        'auto.components.TaskPage.prGroupByTicketUnavailable',
+                        'Connect Linear in Settings to group by ticket.'
+                      )
+                    }
+                  : undefined
+              }
+            />
           ) : null}
           <RailPageSearch
             inputRef={taskSearchInputRef}

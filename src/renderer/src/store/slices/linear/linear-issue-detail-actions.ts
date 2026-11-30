@@ -11,7 +11,7 @@ import {
   scopedLinearCacheKey,
   canPublishLinearScopeCache
 } from './linear-slice-scope'
-import { evictStaleEntries } from './linear-cache'
+import { evictStaleEntries, linearIssueCacheKey } from './linear-cache'
 import { openStoreLinearIssueRead } from './linear-issue-read-actions'
 import './linear-issue-read'
 import { mapLinearIssueRead, invalidateLinearIssueReads } from './linear-issue-read-lifecycle'
@@ -23,7 +23,7 @@ export function createLinearIssueDetailActions(
   return {
     fetchLinearIssue: (id, workspaceId, options) => {
       const scope = options?.scope ?? getLinearReadScope(get().settings, options?.sourceContext)
-      const key = scopedLinearCacheKey(scope, `${workspaceId ?? 'selected'}::${id}`)
+      const key = scopedLinearCacheKey(scope, linearIssueCacheKey(workspaceId, id))
       const cached =
         get().linearIssueCache[key] ??
         (scope.explicitSource ? undefined : get().linearIssueCache[id])

@@ -4750,7 +4750,11 @@
         "prLaneNeedsAttention": "Needs attention",
         "prLaneReadyToMerge": "Ready to merge",
         "prLaneWaiting": "Waiting",
-        "prLaneOther": "Other"
+        "prLaneOther": "Other",
+        "prGroupByTicket": "Ticket",
+        "prGroupByTicketUnavailable": "Connect Linear in Settings to group by ticket.",
+        "prNoTicket": "No ticket",
+        "prOpenTicket": "Open {{key}}"
       },
       "Terminal": {
         "73768427cf": "Close",
