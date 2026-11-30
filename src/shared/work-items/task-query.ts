@@ -1,3 +1,9 @@
+import {
+  authorOrReviewRequestedGroup,
+  readAuthorOrReviewRequestedGroup,
+  tokenizeSearchQueryWithRaw
+} from './task-query-tokens'
+
 export type ParsedTaskQuery = {
   scope: 'all' | 'issue' | 'pr'
   state: 'open' | 'closed' | 'all' | 'merged' | null
@@ -5,52 +11,11 @@ export type ParsedTaskQuery = {
   assignee: string | null
   authors: string[]
   reviewRequested: string | null
+  /** `(author:X OR review-requested:X)`: the login's own pull requests and its review requests. */
+  authorOrReviewRequested: string | null
   reviewedBy: string | null
   labels: string[]
   freeText: string
-}
-
-type SearchQueryToken = {
-  value: string
-  raw: string
-}
-
-function tokenizeSearchQueryWithRaw(rawQuery: string): SearchQueryToken[] {
-  const tokens: SearchQueryToken[] = []
-  let value = ''
-  let raw = ''
-  let quote: '"' | "'" | null = null
-
-  const flush = (): void => {
-    if (value || raw) {
-      tokens.push({ value, raw })
-      value = ''
-      raw = ''
-    }
-  }
-
-  for (let i = 0; i < rawQuery.length; i += 1) {
-    const char = rawQuery[i]
-    if (/\s/.test(char) && quote === null) {
-      flush()
-      continue
-    }
-    raw += char
-    // Why: an apostrophe inside a word (won't-fix, don't) is text, not an opening quote.
-    const opensQuote =
-      char === '"' || (char === "'" && !/[\p{L}\p{N}]/u.test(rawQuery[i - 1] ?? ''))
-    if (opensQuote && quote === null) {
-      quote = char
-      continue
-    }
-    if (char === quote) {
-      quote = null
-      continue
-    }
-    value += char
-  }
-  flush()
-  return tokens
 }
 
 export function tokenizeSearchQuery(rawQuery: string): string[] {
@@ -71,6 +36,7 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
     assignee: null,
     authors: [],
     reviewRequested: null,
+    authorOrReviewRequested: null,
     reviewedBy: null,
     labels: [],
     freeText: ''
@@ -79,7 +45,15 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
   const freeTextTokens: string[] = []
   let sawIssueScope = false
   let sawPRScope = false
-  for (const { value: token, raw } of tokenizeSearchQueryWithRaw(rawQuery.trim())) {
+  const tokens = tokenizeSearchQueryWithRaw(rawQuery.trim())
+  for (let index = 0; index < tokens.length; index += 1) {
+    const { value: token, raw } = tokens[index]
+    const groupLogin = readAuthorOrReviewRequestedGroup(tokens, index)
+    if (groupLogin !== null) {
+      query.authorOrReviewRequested = groupLogin
+      index += 2
+      continue
+    }
     if (raw.startsWith('"') || raw.startsWith("'")) {
       freeTextTokens.push(raw)
       continue
@@ -166,6 +140,7 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
   } else if (
     query.state === 'merged' ||
     query.reviewRequested !== null ||
+    query.authorOrReviewRequested !== null ||
     query.reviewedBy !== null
   ) {
     query.scope = 'pr'
@@ -207,6 +182,9 @@ export function serializeTaskQuery(q: ParsedTaskQuery): string {
   if (q.reviewRequested) {
     parts.push(`review-requested:${quoteIfNeeded(q.reviewRequested)}`)
   }
+  if (q.authorOrReviewRequested) {
+    parts.push(authorOrReviewRequestedGroup(q.authorOrReviewRequested))
+  }
   if (q.reviewedBy) {
     parts.push(`reviewed-by:${quoteIfNeeded(q.reviewedBy)}`)
   }
@@ -223,6 +201,7 @@ export type TaskQueryFilterKey =
   | 'authors'
   | 'assignee'
   | 'reviewRequested'
+  | 'authorOrReviewRequested'
   | 'reviewedBy'
   | 'labels'
   | 'state'
@@ -245,6 +224,12 @@ export function withQualifier(
     case 'reviewRequested':
       parsed.reviewRequested = typeof value === 'string' ? value : null
       if (parsed.reviewRequested) {
+        parsed.scope = 'pr'
+      }
+      break
+    case 'authorOrReviewRequested':
+      parsed.authorOrReviewRequested = typeof value === 'string' ? value : null
+      if (parsed.authorOrReviewRequested) {
         parsed.scope = 'pr'
       }
       break

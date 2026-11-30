@@ -27,6 +27,7 @@ import {
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import { GITHUB_VIEWER_PULL_REQUESTS_RUNTIME_CAPABILITY } from '../../../../../shared/work-items/task-source-runtime-capabilities'
+import { assertRuntimeReadsTaskQuery } from './runtime-task-query-capability'
 import {
   GITHUB_VIEWER_PULL_REQUESTS_UPDATE_REQUIRED_MESSAGE,
   type ListViewerPullRequestsArgs,
@@ -224,12 +225,13 @@ export function getGitHubWorkItemRequestContext(
   }
 }
 
-export function listGitHubWorkItemsForRepo(
+export async function listGitHubWorkItemsForRepo(
   context: GitHubWorkItemRequestContext,
   args: GitHubWorkItemsListArgs
 ): Promise<ListWorkItemsResult<Omit<GitHubWorkItem, 'repoId'>>> {
   if (context.target.kind === 'environment') {
     const { wakeWslDistro: _wake, ...remoteArgs } = args
+    await assertRuntimeReadsTaskQuery(context.target.environmentId, args.query)
     return callRuntimeRpc<ListWorkItemsResult<Omit<GitHubWorkItem, 'repoId'>>>(
       { kind: 'environment', environmentId: context.target.environmentId },
       'github.listWorkItems',
@@ -262,6 +264,7 @@ export async function listGitHubViewerPullRequestsForRepo(
     ) {
       throw new Error(GITHUB_VIEWER_PULL_REQUESTS_UPDATE_REQUIRED_MESSAGE)
     }
+    await assertRuntimeReadsTaskQuery(context.target.environmentId, args.query)
     return callRuntimeRpc<ViewerPullRequestsResult>(
       { kind: 'environment', environmentId: context.target.environmentId },
       'github.listViewerPullRequests',
@@ -276,12 +279,13 @@ export async function listGitHubViewerPullRequestsForRepo(
   })
 }
 
-export function countGitHubWorkItemsForRepo(
+export async function countGitHubWorkItemsForRepo(
   context: GitHubWorkItemRequestContext,
   args: { query?: string; wakeWslDistro?: boolean }
 ): Promise<number> {
   if (context.target.kind === 'environment') {
     const { wakeWslDistro: _wake, ...remoteArgs } = args
+    await assertRuntimeReadsTaskQuery(context.target.environmentId, args.query)
     return callRuntimeRpc<number>(
       { kind: 'environment', environmentId: context.target.environmentId },
       'github.countWorkItems',

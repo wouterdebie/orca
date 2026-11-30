@@ -19,7 +19,11 @@ export function isViewerPullRequestQuery(query: ParsedTaskQuery): boolean {
     return false
   }
   const onlyViewerAuthor = query.authors.length === 1 && isViewerLogin(query.authors[0])
-  return onlyViewerAuthor || isViewerLogin(query.reviewRequested)
+  return (
+    onlyViewerAuthor ||
+    isViewerLogin(query.reviewRequested) ||
+    isViewerLogin(query.authorOrReviewRequested)
+  )
 }
 
 export type ListViewerPullRequestsArgs = {

@@ -135,25 +135,28 @@ export function PRFilterValueMenu({
               }
             }}
           >
-            {whoOptions.map(({ id, label }) => (
-              <DropdownMenuRadioItem
-                key={id}
-                value={id}
-                indicator="check"
-                disabled={viewerOnly && id === 'everyone'}
-                onSelect={(event) => event.preventDefault()}
-                onContextMenu={
-                  activeState === 'open' && onSetDefaultPreset
-                    ? (event) => {
-                        event.preventDefault()
-                        onSetDefaultPreset(gitHubPRWhoPreset(id))
-                      }
-                    : undefined
-                }
-              >
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
+            {whoOptions.map(({ id, label }) => {
+              const preset = gitHubPRWhoPreset(id)
+              return (
+                <DropdownMenuRadioItem
+                  key={id}
+                  value={id}
+                  indicator="check"
+                  disabled={viewerOnly && id === 'everyone'}
+                  onSelect={(event) => event.preventDefault()}
+                  onContextMenu={
+                    activeState === 'open' && onSetDefaultPreset && preset
+                      ? (event) => {
+                          event.preventDefault()
+                          onSetDefaultPreset(preset)
+                        }
+                      : undefined
+                  }
+                >
+                  {label}
+                </DropdownMenuRadioItem>
+              )
+            })}
           </DropdownMenuRadioGroup>
         </DropdownMenuSubContent>
       </DropdownMenuSub>

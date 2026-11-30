@@ -15,6 +15,8 @@ export type PRFilterChange = {
   authors?: string[]
   assignee?: string | null
   reviewer?: { kind: 'requested' | 'reviewed-by'; login: string } | null
+  /** `(author:X OR review-requested:X)`; null removes the group. */
+  authorOrReviewRequested?: string | null
   labels?: string[]
   selection?: { qualifier: 'authors' | 'labels'; value: string; selected: boolean }
   state?: 'open' | 'closed' | 'merged' | 'all'

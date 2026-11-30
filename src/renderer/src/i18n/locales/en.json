@@ -4724,6 +4724,7 @@
         "gitlabViewMrs": "MRs",
         "gitlabInvolvementEveryone": "Everyone",
         "gitlabInvolvementReviewing": "Reviewing",
+        "mineAndReviewing": "Mine & reviewing",
         "allOfGitHub": "All of GitHub",
         "allOfGitHubDetail": "Your pull requests and review requests in any repository",
         "viewerSearchFailedFor": "Couldn't search {{source}}",
@@ -5127,7 +5128,8 @@
           "79c54552f7": "Filters",
           "8a2ffbf9b3": "Remove {{value0}} filter",
           "anyState": "Any",
-          "currentUser": "Current user"
+          "currentUser": "Current user",
+          "authorOrReviewFrom": "Author or review from"
         },
         "PRFilterPickers": {
           "472c12ae03": "Clear",

@@ -1,4 +1,5 @@
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
+import { authorOrReviewRequestedGroup } from '../../../../shared/work-items/task-query-tokens'
 // Creation order aligns rich PR rows with numbered Search API issue pages.
 export const WORK_ITEM_NUMBER_SORT_QUALIFIER = 'sort:created-desc'
 
@@ -41,6 +42,9 @@ export function buildSearchQueryString(
   if (query.reviewRequested) {
     parts.push(`review-requested:${quoteGitHubSearchValue(query.reviewRequested)}`)
   }
+  if (query.authorOrReviewRequested) {
+    parts.push(authorOrReviewRequestedGroup(quoteGitHubSearchValue(query.authorOrReviewRequested)))
+  }
   if (query.reviewedBy) {
     parts.push(`reviewed-by:${quoteGitHubSearchValue(query.reviewedBy)}`)
   }
@@ -66,6 +70,7 @@ export function defaultOpenWorkItemQuery(): ParsedTaskQuery {
     assignee: null,
     authors: [],
     reviewRequested: null,
+    authorOrReviewRequested: null,
     reviewedBy: null,
     labels: [],
     freeText: ''

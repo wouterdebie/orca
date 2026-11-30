@@ -19,6 +19,9 @@ export const LINEAR_ISSUE_ATTRIBUTE_FILTER_RUNTIME_CAPABILITY =
 /** Hosts that answer github.listViewerPullRequests for the All of GitHub pull request scope. */
 export const GITHUB_VIEWER_PULL_REQUESTS_RUNTIME_CAPABILITY =
   'github.viewer-pull-requests.v1' as const
+/** Hosts whose task query parser reads `(author:@me OR review-requested:@me)` (Mine & reviewing). */
+export const GITHUB_AUTHOR_OR_REVIEW_QUERY_RUNTIME_CAPABILITY =
+  'github.author-or-review-query.v1' as const
 /** Phones may call jira.connect; older hosts keep the "connect on your desktop" prompt. */
 export const JIRA_MOBILE_CONNECT_RUNTIME_CAPABILITY = 'jira.mobile-connect.v1' as const
 
@@ -28,6 +31,7 @@ export const TASK_SOURCE_RUNTIME_CAPABILITIES = [
   GITHUB_EXACT_DETAILS_READ_INTENT_RUNTIME_CAPABILITY,
   GITHUB_ACCOUNT_EXPECTATION_RUNTIME_CAPABILITY,
   GITHUB_VIEWER_PULL_REQUESTS_RUNTIME_CAPABILITY,
+  GITHUB_AUTHOR_OR_REVIEW_QUERY_RUNTIME_CAPABILITY,
   GITHUB_IMAGE_ATTACHMENT_CAPABILITY,
   LINEAR_ISSUE_ATTRIBUTE_FILTER_RUNTIME_CAPABILITY,
   JIRA_TRANSITION_FIELDS_RUNTIME_CAPABILITY,

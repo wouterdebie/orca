@@ -2,6 +2,7 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { ConfirmationDialogProvider } from '../../../dismiss/confirmation/confirmation-dialog'
 import { GITHUB_PR_TASK_GRID_CLASS } from '../../task-page-source-context'
 import type { TaskPageComposerActionsModel } from '../../use-task-page-composer-actions'
+import type { GitHubAssignableUser } from '../../../../../../shared/github/pull-requests/pull-request-types'
 import type { GitHubWorkItem } from '../../../../../../shared/github/work-items/work-item-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { TaskPageGitHubViewerPullRequestList } from './ViewerPullRequestList'
@@ -62,6 +63,40 @@ const reviewRequests: GitHubWorkItem[] = [
   }),
   pullRequest('sample-org', 'sample-docs', 57, 'Add a quickstart for self-hosted runners', {
     author: 'sample-writer'
+  })
+]
+
+const person = (login: string): GitHubAssignableUser => ({ login, name: null, avatarUrl: 'data:,' })
+
+// Mine & reviewing: your own pull requests and the ones waiting for your review, in one list.
+const mineAndReviewRequests: GitHubWorkItem[] = [
+  pullRequest('sample-org', 'sample-app', 231, 'Cache the dashboard query per workspace', {
+    author: 'sample-user',
+    repoId: sampleProject.id,
+    reviewRequests: [person('sample-teammate')],
+    checksSummary: { state: 'pending', total: 4, passed: 2, failed: 0, pending: 2, neutral: 0 }
+  }),
+  pullRequest('sample-org', 'sample-app', 214, 'Retry webhook deliveries with backoff', {
+    repoId: sampleProject.id,
+    reviewRequests: [person('sample-user')],
+    checksSummary: { state: 'success', total: 4, passed: 4, failed: 0, pending: 0, neutral: 0 }
+  }),
+  pullRequest('sample-org', 'sample-cli', 412, 'Add a --json flag to the status command', {
+    author: 'sample-user',
+    reviewDecision: 'APPROVED'
+  }),
+  pullRequest('sample-org', 'sample-infra', 88, 'Move staging buckets to the new region', {
+    author: 'sample-ops',
+    labels: ['infra'],
+    reviewRequests: [person('sample-user'), person('sample-reviewer')]
+  }),
+  pullRequest('other-org', 'sample-sdk', 1031, 'Document pagination for the list endpoints', {
+    author: 'sample-user',
+    state: 'draft'
+  }),
+  pullRequest('sample-org', 'sample-docs', 57, 'Add a quickstart for self-hosted runners', {
+    author: 'sample-writer',
+    reviewDecision: 'CHANGES_REQUESTED'
   })
 ]
 
@@ -150,4 +185,9 @@ export const oneAccountFailedNoRows = defineFixture({
 export const empty = defineFixture({
   width: 1180,
   render: () => <List viewer={viewerState({ items: [], pages: [[]] })} />
+})
+
+export const mineAndReviewing = defineFixture({
+  width: 1180,
+  render: () => <List viewer={viewerState({ items: mineAndReviewRequests })} />
 })

@@ -22,6 +22,7 @@ export function deriveGitHubTaskPreset(
   return query.authors.length > 0 ||
     query.assignee !== null ||
     query.reviewRequested !== null ||
+    query.authorOrReviewRequested !== null ||
     query.reviewedBy !== null
     ? null
     : kind === 'prs'

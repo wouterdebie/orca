@@ -1,6 +1,7 @@
 import type { ClassifiedError } from '../../../../shared/errors/classified-error'
 import type { IssueSourcePreference } from '../../../../shared/repository/repo-types'
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
+import { authorOrReviewRequestedGroup } from '../../../../shared/work-items/task-query-tokens'
 import { GITHUB_WORK_ITEMS_SSH_REMOTE_REQUIRED_MESSAGE } from '../../../../shared/github/work-items/work-item-ssh-error'
 import type { LocalGitExecOptions } from '../../repositories/github-repository-identity'
 import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
@@ -67,6 +68,11 @@ export function buildWorkItemListRequest(args: {
   }
   if (kind === 'pr' && query.reviewRequested) {
     searchParts.push(`review-requested:${quoteGitHubSearchValue(query.reviewRequested)}`)
+  }
+  if (kind === 'pr' && query.authorOrReviewRequested) {
+    searchParts.push(
+      authorOrReviewRequestedGroup(quoteGitHubSearchValue(query.authorOrReviewRequested))
+    )
   }
   if (kind === 'pr' && query.reviewedBy) {
     searchParts.push(`reviewed-by:${quoteGitHubSearchValue(query.reviewedBy)}`)

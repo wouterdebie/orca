@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { parseTaskQuery, stripRepoQualifiers, withQualifier } from './task-query'
+import {
+  parseTaskQuery,
+  serializeTaskQuery,
+  stripRepoQualifiers,
+  withQualifier
+} from './task-query'
 
 it('round-trips labels containing a mid-word apostrophe', () => {
   const query = withQualifier('is:pr', 'labels', ["won't-fix", 'bug'])
@@ -22,4 +27,19 @@ it('removes repo filters without turning quoted search text into filters', () =>
   const mixedQuery = stripRepoQualifiers(`repo:o/p ${mixedQuotes}`)
   expect(mixedQuery).toBe(mixedQuotes)
   expect(parseTaskQuery(mixedQuery)).toMatchObject({ state: null, labels: ['x" is:merged "y'] })
+})
+
+it('reads an author-or-review-requested group as one filter and writes it back', () => {
+  const parsed = parseTaskQuery('is:open (review-requested:@me OR author:@me) label:bug')
+  expect(parsed).toMatchObject({
+    scope: 'pr',
+    authors: [],
+    reviewRequested: null,
+    authorOrReviewRequested: '@me',
+    labels: ['bug'],
+    freeText: ''
+  })
+  expect(serializeTaskQuery(parsed)).toBe(
+    'is:pr is:open (author:@me OR review-requested:@me) label:bug'
+  )
 })

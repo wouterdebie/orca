@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { X } from 'lucide-react'
 import { RailPageFilterButton } from '@/components/rail-page/RailPageToolbar'
 import {
   DropdownMenu,
@@ -22,13 +21,14 @@ import {
   type SectionKey
 } from '@/components/github/PRFilterSections'
 import { PRFilterValueMenu } from '@/components/github/PRFilterValueMenu'
+import type { FilterPill } from '@/components/github/PRFilterPills'
 import type { GitHubAssignableUser } from '../../../../shared/github/pull-requests/pull-request-types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TaskViewPresetId } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
 import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import type { Translate } from '@/i18n/use-translate'
 
 type Props = {
   parsed: ParsedTaskQuery
@@ -55,36 +55,6 @@ function currentUserLabel(t: Translate = translate): string {
 
 function userOptions(users: GitHubAssignableUser[]): PickerOption[] {
   return users.map((u) => ({ key: u.login, primary: u.login, secondary: u.name ?? undefined }))
-}
-
-function ActivePill({
-  label,
-  value,
-  onClear
-}: {
-  label: string
-  value: string
-  onClear: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border/60 bg-muted/50 pl-2 pr-1 text-[11px] text-foreground">
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="max-w-[160px] truncate font-medium">{value}</span>
-      <button
-        type="button"
-        aria-label={t(
-          'auto.components.github.PRFilterDropdowns.8a2ffbf9b3',
-          'Remove {{value0}} filter',
-          { value0: label }
-        )}
-        onClick={onClear}
-        className="rounded-full p-0.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-      >
-        <X className="size-3" />
-      </button>
-    </span>
-  )
 }
 
 const DRILL_IN_FOCUSABLE_SELECTOR =
@@ -227,6 +197,7 @@ export default function PRFilterDropdowns({
             authors: defaultFilters.authors,
             assignee: defaultFilters.assignee,
             reviewer: getReviewer(defaultFilters),
+            authorOrReviewRequested: defaultFilters.authorOrReviewRequested,
             labels: defaultFilters.labels,
             state: defaultFilters.state ?? 'all',
             draft: defaultFilters.draft
@@ -330,13 +301,6 @@ export default function PRFilterDropdowns({
   )
 }
 
-type FilterPill = {
-  key: string
-  label: string
-  value: string | null
-  reset: PRFilterChange
-}
-
 function getReviewer(query: ParsedTaskQuery): PRFilterChange['reviewer'] {
   if (query.reviewedBy) {
     return { kind: 'reviewed-by', login: query.reviewedBy }
@@ -397,6 +361,17 @@ export function getPRFilterPills(
       reset: { reviewer: baseReviewer }
     })
   }
+  if (parsed.authorOrReviewRequested !== base.authorOrReviewRequested) {
+    pills.push({
+      key: 'authorOrReviewRequested',
+      label: t(
+        'auto.components.github.PRFilterDropdowns.authorOrReviewFrom',
+        'Author or review from'
+      ),
+      value: parsed.authorOrReviewRequested,
+      reset: { authorOrReviewRequested: base.authorOrReviewRequested }
+    })
+  }
   if (parsed.assignee !== base.assignee) {
     pills.push({
       key: 'assignee',
@@ -406,26 +381,4 @@ export function getPRFilterPills(
     })
   }
   return pills
-}
-
-export function PRFilterPills({
-  pills,
-  onChange
-}: {
-  pills: readonly FilterPill[]
-  onChange: Props['onChange']
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {pills.map(({ key, label, value, reset }) => (
-        <ActivePill
-          key={key}
-          label={label}
-          value={value ?? t('auto.components.github.PRFilterDropdowns.anyState', 'Any')}
-          onClear={() => onChange(reset)}
-        />
-      ))}
-    </div>
-  )
 }

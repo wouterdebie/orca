@@ -138,6 +138,7 @@ export async function countWorkItems(
       const hasPrOnlyFilter =
         effectiveQuery.draft ||
         effectiveQuery.reviewRequested !== null ||
+        effectiveQuery.authorOrReviewRequested !== null ||
         effectiveQuery.reviewedBy !== null
       if (
         effectiveQuery.scope !== 'pr' &&

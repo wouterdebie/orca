@@ -115,6 +115,7 @@ export async function listQueriedWorkItems(
     query.state === 'merged' ||
     query.draft ||
     query.reviewRequested !== null ||
+    query.authorOrReviewRequested !== null ||
     query.reviewedBy !== null
   const issueScope = query.scope !== 'pr' && !hasPrOnlyFilter
   const prScope = query.scope !== 'issue'

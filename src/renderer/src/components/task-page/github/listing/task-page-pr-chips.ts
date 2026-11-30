@@ -9,13 +9,14 @@ import { getTaskPresetQuery } from '../../../../../../shared/work-items/task-pre
 import type { TaskViewPresetId } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 
 export type GitHubPRStateChip = 'open' | 'merged' | 'closed' | 'all'
-export type GitHubPRWhoChip = 'everyone' | 'mine' | 'reviewing'
+export type GitHubPRWhoChip = 'everyone' | 'mine' | 'reviewing' | 'mine-and-reviewing'
 
-// Why: saved PR presets are the open-state rows of the state × who grid.
-const PR_PRESET_BY_WHO: Record<GitHubPRWhoChip, TaskViewPresetId> = {
+// Why: saved PR presets are the open-state rows of the state × who grid; the union saves as a plain query.
+const PR_PRESET_BY_WHO: Record<GitHubPRWhoChip, TaskViewPresetId | null> = {
   everyone: 'prs',
   mine: 'my-prs',
-  reviewing: 'review'
+  reviewing: 'review',
+  'mine-and-reviewing': null
 }
 
 /** Patch the query's qualifiers, keeping every other filter and free text. */
@@ -50,6 +51,9 @@ export function patchGitHubTaskQuery(query: string, change: PRFilterChange): str
   if ('draft' in change) {
     next = withQualifier(next, 'draft', change.draft ? 'true' : 'false')
   }
+  if ('authorOrReviewRequested' in change) {
+    next = withQualifier(next, 'authorOrReviewRequested', change.authorOrReviewRequested ?? null)
+  }
   if ('reviewer' in change) {
     // Why: the two reviewer qualifiers are mutually exclusive — clear the other whenever one is set so the chip matches the query.
     const reviewer = change.reviewer ?? null
@@ -71,7 +75,7 @@ export function patchGitHubTaskQuery(query: string, change: PRFilterChange): str
 export function matchGitHubPRPreset(query: string): TaskViewPresetId | null {
   const normalized = serializeTaskQuery(parseTaskQuery(query))
   for (const preset of Object.values(PR_PRESET_BY_WHO)) {
-    if (serializeTaskQuery(parseTaskQuery(getTaskPresetQuery(preset))) === normalized) {
+    if (preset && serializeTaskQuery(parseTaskQuery(getTaskPresetQuery(preset))) === normalized) {
       return preset
     }
   }
@@ -96,6 +100,10 @@ export function deriveGitHubPRWhoChip(query: ParsedTaskQuery): GitHubPRWhoChip |
   if (query.reviewedBy !== null) {
     return null
   }
+  if (query.authorOrReviewRequested !== null) {
+    const onlyUnion = query.authors.length === 0 && query.reviewRequested === null
+    return onlyUnion && isMe(query.authorOrReviewRequested) ? 'mine-and-reviewing' : null
+  }
   if (query.authors.length === 0) {
     if (query.reviewRequested === null) {
       return 'everyone'
@@ -107,14 +115,21 @@ export function deriveGitHubPRWhoChip(query: ParsedTaskQuery): GitHubPRWhoChip |
 
 export function gitHubPRWhoChange(who: GitHubPRWhoChip): PRFilterChange {
   if (who === 'mine') {
-    return { authors: ['@me'], reviewer: null }
+    return { authors: ['@me'], reviewer: null, authorOrReviewRequested: null }
   }
   if (who === 'reviewing') {
-    return { authors: [], reviewer: { kind: 'requested', login: '@me' } }
+    return {
+      authors: [],
+      reviewer: { kind: 'requested', login: '@me' },
+      authorOrReviewRequested: null
+    }
   }
-  return { authors: [], reviewer: null }
+  if (who === 'mine-and-reviewing') {
+    return { authors: [], reviewer: null, authorOrReviewRequested: '@me' }
+  }
+  return { authors: [], reviewer: null, authorOrReviewRequested: null }
 }
 
-export function gitHubPRWhoPreset(who: GitHubPRWhoChip): TaskViewPresetId {
+export function gitHubPRWhoPreset(who: GitHubPRWhoChip): TaskViewPresetId | null {
   return PR_PRESET_BY_WHO[who]
 }

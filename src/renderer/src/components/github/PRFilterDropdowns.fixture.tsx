@@ -83,6 +83,17 @@ export const showSubmenu = defineFixture({
   }
 })
 
+export const showSubmenuMineAndReviewing = defineFixture({
+  width: 520,
+  render: () => (
+    <PRFilterFixture initialQuery="is:open (author:@me OR review-requested:@me)" activeCount={1} />
+  ),
+  interact: async (frame) => {
+    await openFilterMenu(frame)
+    await openSubmenuByLabel('Show')
+  }
+})
+
 export const worstCaseNarrow = defineFixture({
   width: 240,
   render: () => (

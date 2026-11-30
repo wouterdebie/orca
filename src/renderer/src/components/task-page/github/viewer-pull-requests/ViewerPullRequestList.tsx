@@ -103,6 +103,14 @@ export function TaskPageGitHubViewerPullRequestList({
               >
                 {t('auto.components.TaskPage.gitlabInvolvementReviewing', 'Reviewing')}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => applyPRFilterChange(gitHubPRWhoChange('mine-and-reviewing'))}
+              >
+                {t('auto.components.TaskPage.mineAndReviewing', 'Mine & reviewing')}
+              </Button>
             </div>
           </div>
         ) : null}

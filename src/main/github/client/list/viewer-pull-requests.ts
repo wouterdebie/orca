@@ -65,8 +65,9 @@ export async function listViewerPullRequests(
       typeof args.limit === 'number' && Number.isSafeInteger(args.limit) && args.limit > 0
         ? Math.min(args.limit, 100)
         : DEFAULT_VIEWER_PR_PAGE_SIZE
-    // Enterprise servers may predate advanced search; the anchored query works in legacy search too.
-    const advanced = usesGraphqlWorkItemSearch(source, options)
+    // Enterprise servers may predate advanced search, which only the OR group needs.
+    const advanced =
+      usesGraphqlWorkItemSearch(source, options) || parsed.authorOrReviewRequested !== null
     await acquire()
     try {
       const nodes = await searchWorkItemPage({
