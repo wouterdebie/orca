@@ -701,6 +701,8 @@ it('keeps the replacement document’s WSL work when the old document closes lat
 })
 
 const NOT_FOLLOWED_BY_WINDOW = new Set([
+  // Reopens itself on close; a silent renewal would skip the redraw its first roster asks for.
+  'agentSession.subscribeModPanes',
   'agentSessionAttachment.uploadStream',
   'browser.clientHost.attach',
   'browser.downloadCopyStream',
